@@ -87,7 +87,7 @@ async function loadMatches() {
         matchListContainer.innerHTML = `
             <div class="empty-state">
                 <p class="empty-state-text">خطا در بارگذاری فایل مسابقات!</p>
-                <img class="empty-state-icon" src="assets/no-match-logo.png" alt="خطا در بارگذاری">
+                <img class="empty-state-icon" src="assets/no-match-logo.webp" alt="خطا در بارگذاری">
             </div>
         `;
         console.error(error);
@@ -140,7 +140,7 @@ function renderAllMatches() {
         matchListContainer.innerHTML = `
             <div class="empty-state">
                 <p class="empty-state-text">فعلاً مسابقه‌ای نیست، به‌زودی برگرد!</p>
-                <img class="empty-state-icon" src="assets/no-match-logo.png" alt="بدون مسابقه">
+                <img class="empty-state-icon" src="assets/no-match-logo.webp" alt="بدون مسابقه">
             </div>
         `;
         return;
