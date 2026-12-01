@@ -1,23 +1,14 @@
 [
   {
     "date": "2026-12-01",
-    "time": "22:30",
-    "team1": "اینتر میلان",
-    "team1Image": "assets/logo/serie-a/inter.png",
-    "team2": "جنوا",
-    "team2Image": "assets/logo/serie-a/genoa.png",
-    "league": "جام حذفی ایتالیا",
-    "isClub": true
-  },
-  {
-    "date": "2026-12-01",
-    "time": "23:15",
-    "team1": "بایرن مونیخ",
-    "team1Image": "assets/logo/bundesliga/bayern-munich.png",
-    "team2": "هرتا برلین",
-    "team2Image": "assets/logo/no-image.png",
-    "league": "جام حذفی آلمان",
-    "isClub": true
+    "time": "17:00",
+    "team1": "ایران",
+    "team1Image": "https://flagcdn.com/ir.svg",
+    "team2": "آمریکا",
+    "team2Image": "https://flagcdn.com/us.svg",
+    "league": "جنگ جهانی سوم",
+    "countdown": true,
+    "notify": true
   },
   {
     "date": "2026-12-01",
@@ -37,6 +28,26 @@
     "team2": "الحزم",
     "team2Image": "assets/logo/saudi-pro-league/al-hazem.png",
     "league": "جام حذفی عربستان",
+    "isClub": true
+  },
+  {
+    "date": "2026-12-01",
+    "time": "22:30",
+    "team1": "اینتر میلان",
+    "team1Image": "assets/logo/serie-a/inter.png",
+    "team2": "جنوا",
+    "team2Image": "assets/logo/serie-a/genoa.png",
+    "league": "جام حذفی ایتالیا",
+    "isClub": true
+  },
+  {
+    "date": "2026-12-01",
+    "time": "23:15",
+    "team1": "بایرن مونیخ",
+    "team1Image": "assets/logo/bundesliga/bayern-munich.png",
+    "team2": "هرتا برلین",
+    "team2Image": "assets/logo/no-image.png",
+    "league": "جام حذفی آلمان",
     "isClub": true
   },
   {
@@ -64,20 +75,20 @@
   {
     "date": "2026-12-02",
     "time": "23:00",
-    "team1": "منچستر سیتی",
-    "team1Image": "assets/logo/premier-league/manchester-city.png",
-    "team2": "لیدز یونایتد",
-    "team2Image": "assets/logo/premier-league/leeds-united.png",
+    "team1": "لیورپول",
+    "team1Image": "assets/logo/premier-league/liverpool.png",
+    "team2": "ساندرلند",
+    "team2Image": "assets/logo/premier-league/sunderland.png",
     "league": "لیگ برتر انگلیس",
     "isClub": true
   },
   {
     "date": "2026-12-02",
     "time": "23:00",
-    "team1": "لیورپول",
-    "team1Image": "assets/logo/premier-league/liverpool.png",
-    "team2": "ساندرلند",
-    "team2Image": "assets/logo/premier-league/sunderland.png",
+    "team1": "منچستر سیتی",
+    "team1Image": "assets/logo/premier-league/manchester-city.png",
+    "team2": "لیدز یونایتد",
+    "team2Image": "assets/logo/premier-league/leeds-united.png",
     "league": "لیگ برتر انگلیس",
     "isClub": true
   },
