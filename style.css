@@ -91,7 +91,7 @@ body {
     width: 100%;
     height: 100%;
     z-index: 0;
-    background-image: url('assets/image.png');
+    background-image: url('assets/image.webp');
     background-size: 100% 100%;
     background-position: center;
     filter: var(--header-blur-filter);
@@ -735,3 +735,6 @@ body {
 [data-theme="light"] .empty-state-icon {
     opacity: 0.75;
 }
+
+
+
