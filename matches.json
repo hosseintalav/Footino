@@ -111,5 +111,17 @@
     "team2Image": "assets/logo/premier-league/manchester-united.png",
     "league": "لیگ برتر انگلیس",
     "isClub": true
+  },
+  {
+    "date": "2026-12-02",
+    "time": "23:59",
+    "team1": "بارسلونا",
+    "team1Image": "assets/logo/laliga/barcelona.png",
+    "team2": "اتلتیکو مادرید",
+    "team2Image": "assets/logo/laliga/atletico-madrid.png",
+    "league": "لالیگا اسپانیا",
+    "isClub": true,
+    "countdown": true,
+    "notify": true
   }
 ]
