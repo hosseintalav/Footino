@@ -1204,7 +1204,7 @@ body {
     display: flex;
     gap: 8px;
     padding: 22px 15px 0;
-    margin-bottom: 12px;
+    margin-bottom: 6px;
     align-items: center;
     min-width: 0;
 }
@@ -1213,6 +1213,7 @@ body {
     flex: 1;
     min-width: 0;
     display: flex;
+    justify-content: safe center;
     gap: 8px;
     overflow-x: auto;
     scrollbar-width: none;
@@ -1286,15 +1287,8 @@ body {
     opacity: .55;
 }
 
-.md-selected-label {
-    font-size: 12.5px;
-    color: var(--muted);
-    margin: 2px 20px 14px;
-    font-weight: 500;
-}
-
 .md-section-title {
-    margin: 22px 20px 10px;
+    margin: 14px 20px 10px;
     font-size: 14.5px;
     font-weight: 700;
     color: var(--text-color);
@@ -1379,8 +1373,8 @@ body {
     grid-template-columns: 1fr auto 1fr;
     align-items: center;
     gap: 6px;
-    min-height: 84px;
-    padding: 12px 18px;
+    min-height: 72px;
+    padding: 10px 16px;
     margin-bottom: 8px;
     border-radius: 30px;
     overflow: hidden;
@@ -1398,17 +1392,17 @@ body {
                 box-shadow var(--transition-duration);
 }
 
+/* لوگوها جای ثابت دارند: چسبیده به ستون مرکزی کارت، نام تیم‌ها روی لبه‌ی بیرونی */
 .match-card .team {
     display: flex;
     align-items: center;
-    gap: 10px;
+    justify-content: space-between;
+    gap: 8px;
     min-width: 0;
 }
 
-.match-card .team.away { justify-content: flex-end; }
-
 .match-card .team-name {
-    font-size: 15px;
+    font-size: 13.5px;
     font-weight: 600;
     line-height: 1.35;
     color: var(--text-color);
@@ -1419,8 +1413,8 @@ body {
 }
 
 .match-card .crest {
-    width: 42px;
-    height: 48px;
+    width: 34px;
+    height: 40px;
     flex: none;
     display: block;
     object-fit: contain;
@@ -1431,12 +1425,12 @@ body {
     flex-direction: column;
     align-items: center;
     gap: 2px;
-    min-width: 92px;
+    min-width: 80px;
     text-align: center;
 }
 
 .match-card .match-main {
-    font-size: 22px;
+    font-size: 18px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     color: var(--text-color);
@@ -1444,7 +1438,7 @@ body {
 }
 
 .match-card .match-main.live {
-    font-size: 17px;
+    font-size: 14.5px;
     color: var(--live);
     display: flex;
     align-items: center;
@@ -1452,7 +1446,7 @@ body {
 }
 
 .match-card .match-league {
-    font-size: 12.5px;
+    font-size: 11px;
     color: var(--muted);
     line-height: 1;
 }
@@ -1479,10 +1473,10 @@ body {
 .match-card.is-past { opacity: .65; }
 
 @media (max-width: 380px) {
-    .match-card .team-name { font-size: 13px; }
-    .match-card .crest { width: 36px; height: 42px; }
-    .match-card .match-center { min-width: 78px; }
-    .match-card .match-main { font-size: 19px; }
+    .match-card .team-name { font-size: 12px; }
+    .match-card .crest { width: 30px; height: 36px; }
+    .match-card .match-center { min-width: 70px; }
+    .match-card .match-main { font-size: 16px; }
 }
 
 /* =====================================================
@@ -1529,7 +1523,7 @@ body {
        لایه‌ی آخر وقتی تصویر بارگذاری نشود، به‌عنوان جایگزین نمایش داده می‌شود */
     background-image:
         linear-gradient(180deg, rgba(9, 11, 16, .16) 0%, rgba(9, 11, 16, .48) 100%),
-        url('assets/matcday-card.webp'),
+        url('assets/logo/matcday-card.webp'),
         linear-gradient(140deg, #1d2f4e 0%, #23252b 52%, #3a2438 100%);
     background-position: center;
     background-size: cover;
@@ -1562,13 +1556,19 @@ body {
     min-width: 0;
 }
 
-/* لوگوی تیم‌ها — بدون پس‌زمینه دایره‌ای */
+/* لوگوی تیم‌ها — فقط یک خط ظریف سفید (Outline) دقیقاً دور شکل خود لوگو،
+   با drop-shadow روی کانال شفاف تصویر — بدون کادر یا دایره */
 .md-hero-logo {
     width: 66px;
     height: 66px;
     object-fit: contain;
     display: block;
     flex: none;
+    filter:
+        drop-shadow(1px 0 0 rgba(255, 255, 255, .9))
+        drop-shadow(-1px 0 0 rgba(255, 255, 255, .9))
+        drop-shadow(0 1px 0 rgba(255, 255, 255, .9))
+        drop-shadow(0 -1px 0 rgba(255, 255, 255, .9));
 }
 
 .md-hero-team-name {
