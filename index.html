@@ -2,7 +2,7 @@
 <html lang="fa" dir="rtl" data-theme="dark">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>فوتینو</title>
 
 
@@ -31,9 +31,8 @@
 </head>
 <body>
 
+    <!-- ================= Header ================= -->
     <header class="main-header">
-        
-        <div class="header-bg-blur"></div>
 
         <div class="header-left">
             <button class="icon-btn" id="contact-btn" aria-label="ارتباط با سازنده">
@@ -42,7 +41,7 @@
         </div>
 
         <div class="header-center">
-            <img class="worldcup" src="assets/cuplogo.webp" alt="جام جهانی" class="trophy-icon" onerror="this.src='https://upload.wikimedia.org/wikipedia/commons/thumb/f/fd/2022_FIFA_World_Cup.svg/1200px-2022_FIFA_World_Cup.svg.png'">
+            <img class="worldcup" src="assets/cuplogo.webp" alt="جام جهانی" onerror="this.src='https://upload.wikimedia.org/wikipedia/commons/thumb/f/fd/2022_FIFA_World_Cup.svg/1200px-2022_FIFA_World_Cup.svg.png'">
             <h1 class="app-title">فـوتـینو</h1>
         </div>
 
@@ -53,36 +52,122 @@
         </div>
     </header>
 
-    <div id="countdown-banner" class="countdown-sticky">
-        <div class="countdown-inner">
-            <div class="cd-flag-wrapper" id="cd-flag1-container">
-                <div class="cd-flag-backdrop" id="cd-flag1-blur"></div>
-                <img class="cd-flag-front" id="cd-flag1" src="" alt="">
-            </div>
+    <!-- ================= Page: Home ================= -->
+    <div class="page" id="page-home">
 
-            <div class="countdown-center-content">
-                <span id="countdown-title" class="countdown-title">شمارش معکوس بازی بعدی</span>
-                <div class="countdown-timer">
-                    <div class="time-segment"><span id="cd-days">00</span><small>روز</small></div>
-                    <div class="time-divider">:</div>
-                    <div class="time-segment"><span id="cd-hours">00</span><small>ساعت</small></div>
-                    <div class="time-divider">:</div>
-                    <div class="time-segment"><span id="cd-minutes">00</span><small>دقیقه</small></div>
-                    <div class="time-divider">:</div>
-                    <div class="time-segment"><span id="cd-seconds">00</span><small>ثانیه</small></div>
+        <div id="countdown-banner" class="countdown-sticky">
+            <div class="countdown-inner">
+                <div class="cd-flag-wrapper" id="cd-flag1-container">
+                    <div class="cd-flag-backdrop" id="cd-flag1-blur"></div>
+                    <img class="cd-flag-front" id="cd-flag1" src="" alt="">
+                </div>
+
+                <div class="countdown-center-content">
+                    <span id="countdown-title" class="countdown-title">شمارش معکوس بازی بعدی</span>
+                    <div class="countdown-timer">
+                        <div class="time-segment"><span id="cd-days">00</span><small>روز</small></div>
+                        <div class="time-divider">:</div>
+                        <div class="time-segment"><span id="cd-hours">00</span><small>ساعت</small></div>
+                        <div class="time-divider">:</div>
+                        <div class="time-segment"><span id="cd-minutes">00</span><small>دقیقه</small></div>
+                        <div class="time-divider">:</div>
+                        <div class="time-segment"><span id="cd-seconds">00</span><small>ثانیه</small></div>
+                    </div>
+                </div>
+
+                <div class="cd-flag-wrapper" id="cd-flag2-container">
+                    <div class="cd-flag-backdrop" id="cd-flag2-blur"></div>
+                    <img class="cd-flag-front" id="cd-flag2" src="" alt="">
                 </div>
             </div>
-
-            <div class="cd-flag-wrapper" id="cd-flag2-container">
-                <div class="cd-flag-backdrop" id="cd-flag2-blur"></div>
-                <img class="cd-flag-front" id="cd-flag2" src="" alt="">
-            </div>
         </div>
+
+        <main id="match-list" class="match-container"></main>
     </div>
 
-    <main id="match-list" class="match-container">
-        </main>
+    <!-- ================= Page: Matchday ================= -->
+    <section class="page" id="page-matchday" hidden>
+        <div class="md-date-bar">
+            <div class="md-dates" id="md-dates" role="group" aria-label="انتخاب روز"></div>
+        </div>
 
+        <div class="md-selected-label" id="md-selected-date"></div>
+
+        <div id="md-important-wrap" hidden>
+            <h2 class="md-section-title">بازی‌های مهم</h2>
+            <div class="md-hero-carousel" id="md-hero-carousel" tabindex="0" role="region" aria-roledescription="carousel" aria-label="بازی‌های مهم">
+                <div class="md-hero-track" id="md-hero-track"></div>
+            </div>
+            <div class="md-carousel-dots" id="md-carousel-dots" role="tablist" aria-label="انتخاب بازی مهم"></div>
+        </div>
+
+        <h2 class="md-section-title" id="md-timeline-title">برنامه بازی‌ها</h2>
+        <div class="md-timeline" id="md-timeline"></div>
+    </section>
+
+    <!-- ================= Page: Settings ================= -->
+    <section class="page" id="page-settings" hidden>
+        <div class="page-head"><h1>تنظیمات</h1></div>
+
+        <div class="group-title">ظاهر</div>
+        <div class="card-list">
+            <div class="theme-wrap">
+                <div class="set-row">
+                    <span class="set-icon" style="--ic:#a78bfa"><svg viewBox="0 0 24 24"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/></svg></span>
+                    <span class="set-text"><span class="set-title">تم برنامه</span><span class="set-sub">حالت تاریک یا روشن را انتخاب کن</span></span>
+                </div>
+                <div class="theme-tiles" role="group" aria-label="انتخاب تم">
+                    <button class="theme-tile" data-theme-pick="dark" aria-pressed="true">
+                        <span class="mini dark"><i></i><i></i></span>
+                        <span class="tile-label">تاریک<span class="tile-check"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span></span>
+                    </button>
+                    <button class="theme-tile" data-theme-pick="light" aria-pressed="false">
+                        <span class="mini light"><i></i><i></i></span>
+                        <span class="tile-label">روشن<span class="tile-check"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span></span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="group-title">اعلان‌ها</div>
+        <div class="card-list">
+            <label class="set-row" for="notif-switch">
+                <span class="set-icon" style="--ic:#ff9f0a"><svg viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.6 2H4.4z"/><path d="M10 21a2.2 2.2 0 0 0 4 0"/></svg></span>
+                <span class="set-text"><span class="set-title">اعلان‌های برنامه</span><span class="set-sub">یادآوری شروع بازی‌ها و خبرهای مهم</span></span>
+                <span class="switch"><input type="checkbox" id="notif-switch" role="switch"><span class="track"></span><span class="thumb"></span></span>
+            </label>
+        </div>
+
+        <div class="group-title">پشتیبانی</div>
+        <div class="card-list">
+            <a class="set-row" href="https://t.me/w8i_7" target="_blank" rel="noopener noreferrer">
+                <span class="set-icon" style="--ic:#2aabee"><svg viewBox="0 0 24 24"><path d="M21 4 3 11l5.5 2L18 7l-7.5 7.5.8 5 3-3.4 4.2 3.2z"/></svg></span>
+                <span class="set-text"><span class="set-title">ارتباط با سازنده</span><span class="set-sub" dir="ltr" style="text-align:start">Telegram: w8i_7</span></span>
+                <svg class="set-chevron" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>
+            </a>
+        </div>
+
+        <div class="group-title">درباره</div>
+        <div class="card-list">
+            <div class="about">
+                <div class="about-head">
+                    <span class="about-logo">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="color:#ffe27a">
+                            <path d="M7 4h10v3c0 4-2 7-5 8-3-1-5-4-5-8z"/>
+                            <path d="M7 5H4c0 3 1 5 3 5M17 5h3c0 3-1 5-3 5"/>
+                            <path d="M12 15v4M9 20h6"/>
+                        </svg>
+                    </span>
+                    <div><div class="about-name">فوتینو</div><div class="about-tag">برنامه مسابقات فوتبال</div></div>
+                </div>
+                <p>فوتینو برنامه بازی‌های امروز، شمارش معکوس مسابقات مهم و نتایج زنده را ساده و سریع، در یک نگاه نشان می‌دهد.</p>
+            </div>
+        </div>
+
+        <p class="version">نسخه <bdi dir="ltr">1.8.0</bdi></p>
+    </section>
+
+    <!-- ================= Modals ================= -->
     <div id="contact-modal" class="modal-overlay">
         <div class="modal-content">
             <h3>ارتباط با سازنده </h3>
@@ -102,6 +187,34 @@
     <button id="scroll-top-btn" class="scroll-top-btn" aria-label="بازگشت به بالا">
         <i class="fas fa-arrow-up"></i>
     </button>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <!-- ================= Liquid Glass Navbar (3 tabs) ================= -->
+    <nav class="lg-nav" id="lg-nav" aria-label="ناوبری اصلی">
+        <div class="lg-glass" id="lg-glass"></div>
+        <div class="lg-pill" id="lg-pill"></div>
+        <div class="lg-items">
+            <button class="lg-item" data-tab="settings">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 14.6a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3h0a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8v0a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>
+                <span>تنظیمات</span>
+            </button>
+            <button class="lg-item" data-tab="matchday">
+                <svg viewBox="0 0 24 24">
+                    <rect x="3" y="5" width="18" height="16" rx="2.5"/>
+                    <path d="M8 3v4M16 3v4M3 10h18"/>
+                    <path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01" stroke-width="2.6"/>
+                </svg>
+                <span>روز بازی</span>
+            </button>
+            <button class="lg-item" data-tab="home" aria-current="page">
+                <svg viewBox="0 0 24 24"><path d="M3.5 11 12 3.8 20.5 11"/><path d="M5.5 9.6V19a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5V9.6"/><path d="M10 20.5v-5h4v5"/></svg>
+                <span>خانه</span>
+            </button>
+        </div>
+    </nav>
+
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs id="lg-defs"></defs></svg>
 
     <script src="script.js"></script>
 </body>
