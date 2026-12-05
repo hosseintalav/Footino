@@ -10,6 +10,9 @@ body {
     padding: 0;
     font-family: 'Vazirmatn', Tahoma, Arial, sans-serif;
     transition: background-color 0.4s ease, color 0.4s ease;
+    min-height: 100dvh;
+    /* فاصله برای نوبار شیشه‌ای پایین صفحه */
+    padding-bottom: calc(110px + env(safe-area-inset-bottom));
 }
 
 /* ---- متغیرهای CSS (تم تاریک و روشن) ---- */
@@ -31,8 +34,13 @@ body {
     --skeleton-shimmer: linear-gradient(90deg, #333333 25%, #444444 50%, #333333 75%);
     --highlight-border: #666666;
     --highlight-shadow: rgba(255, 255, 255, 0.05);
-    --header-blur-filter: blur(7px) brightness(0.6);
-    --header-bg-tint: transparent;
+    --muted: #8d8d93;
+    --live: #ff5a62;
+
+    --lg-fg:#ffffff; --lg-fg-dim:rgba(255,255,255,.72);
+    --lg-fill:rgba(255,255,255,.07); --lg-pill:rgba(255,255,255,.16);
+    --lg-hi:rgba(255,255,255,.55); --lg-lo:rgba(255,255,255,.28);
+    --lg-shadow:rgba(0,0,0,.45);
 }
 
 [data-theme="light"] {
@@ -49,8 +57,13 @@ body {
     --skeleton-shimmer: linear-gradient(90deg, #E0E0E0 25%, #ECECEC 50%, #E0E0E0 75%);
     --highlight-border: #999999;
     --highlight-shadow: rgba(0, 0, 0, 0.05);
-    --header-blur-filter: blur(8px) brightness(1.15) saturate(1.1);
-    --header-bg-tint: rgba(255, 255, 255, 0.);
+    --muted: #6c7078;
+    --live: #e5333c;
+
+    --lg-fg:#101114; --lg-fg-dim:rgba(16,17,20,.62);
+    --lg-fill:rgba(255,255,255,.28); --lg-pill:rgba(255,255,255,.55);
+    --lg-hi:rgba(255,255,255,.95); --lg-lo:rgba(255,255,255,.6);
+    --lg-shadow:rgba(30,40,60,.22);
 }
 
 body {
@@ -59,56 +72,26 @@ body {
     transition: background-color var(--transition-duration), color var(--transition-duration);
 }
 
-/* ---- هدر سایت ---- */
+/* =====================================================
+   هدر سایت — بدون عکس پس‌زمینه + آیکون‌های شیشه‌مایع دایره‌ای
+   ===================================================== */
 .main-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 15px 20px;
-    background-color: transparent;
-    border-bottom: 1px solid var(--border-color);
-    transition: background-color var(--transition-duration), border-color var(--transition-duration);
-    z-index: 100;
-    overflow: hidden;
     position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: calc(18px + env(safe-area-inset-top)) 18px 14px;
+    background: transparent;
+    z-index: 100;
 }
 
-.worldcup {
-    width: 50px;
-    transition: filter var(--transition-duration);
-}
-
-[data-theme="light"] .worldcup {
-    filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.6))
-            drop-shadow(0 0 6px rgba(0, 0, 0, 0.4))
-            drop-shadow(0 2px 6px rgba(0, 0, 0, 0.5));
-}
-
-.header-bg-blur {
+.main-header::after {
+    content: "";
     position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    z-index: 0;
-    background-image: url('assets/image.webp');
-    background-size: 100% 100%;
-    background-position: center;
-    filter: var(--header-blur-filter);
-    transform: scale(1.08);
-    transform-origin: center;
-    transition: filter var(--transition-duration);
-}
-
-.header-bg-blur::after {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background: var(--header-bg-tint);
-    transition: background var(--transition-duration);
+    inset-inline: 44px;
+    bottom: 0;
+    height: 1px;
+    background: var(--border-color);
 }
 
 .header-left, .header-center, .header-right {
@@ -120,58 +103,96 @@ body {
 
 .header-center {
     flex-direction: column;
+    align-items: center;
     text-align: center;
+    gap: 2px;
 }
 
-.trophy-icon {
-    width: 40px;
-    height: 40px;
+.worldcup {
+    width: 46px;
+    height: 46px;
     object-fit: contain;
-    margin-bottom: 5px;
+    display: block;
+    filter: none;
+    transition: filter var(--transition-duration);
 }
 
 .app-title {
-    font-size: 20px;
-    font-weight: bold;
+    font-size: 18px;
+    font-weight: 800;
     margin: 0;
-    color: #ffffff;
+    color: var(--text-color);
     letter-spacing: 2px;
-    transition: color var(--transition-duration), text-shadow var(--transition-duration);
+    line-height: 1.2;
+    transition: color var(--transition-duration);
 }
 
+/* دکمه شیشه‌مایع دایره‌ای (Liquid Glass) */
 .icon-btn {
-    background: none;
-    border: none;
-    color: #ffffff;
-    font-size: 20px;
-    cursor: pointer;
-    padding: 8px;
+    position: relative;
+    isolation: isolate;
+    width: 44px;
+    height: 44px;
     border-radius: 50%;
-    transition: transform 0.2s ease, color var(--transition-duration), text-shadow var(--transition-duration);
+    border: 1px solid var(--border-color);
+    background: var(--lg-fill);
+    color: var(--text-color);
+    display: grid;
+    place-items: center;
+    padding: 0;
+    cursor: pointer;
+    overflow: hidden;
+    font-size: 19px;
+    -webkit-backdrop-filter: blur(20px) saturate(1) brightness(1.06);
+            backdrop-filter: blur(20px) saturate(1) brightness(1.06);
+    box-shadow:
+        inset 0 0 0 1px rgba(255, 255, 255, .10),
+        inset 2px 2px 1px -1px var(--lg-hi),
+        inset -2px -2px 1px -1px var(--lg-lo),
+        inset 0 -8px 12px -10px rgba(255, 255, 255, .18),
+        inset 0 8px 12px -10px rgba(255, 255, 255, .22),
+        0 6px 16px -8px var(--lg-shadow);
+    transition: transform .2s ease, box-shadow .25s, background-color .25s;
 }
 
-.icon-btn:active {
-    transform: scale(0.9);
+.icon-btn::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(140deg, rgba(255,255,255,.75), rgba(255,255,255,0) 32%, rgba(255,255,255,0) 68%, rgba(255,255,255,.5));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+            mask-composite: exclude;
+    opacity: .8;
+    pointer-events: none;
 }
 
-/* سایه‌ها فقط در تم روشن */
-[data-theme="light"] .app-title {
-    text-shadow: 
-        0 0 3px rgba(0, 0, 0, 0.9),
-        0 0 6px rgba(0, 0, 0, 0.7),
-        0 0 10px rgba(0, 0, 0, 0.5),
-        0 2px 8px rgba(0, 0, 0, 0.8);
+.icon-btn i {
+    position: relative;
+    z-index: 1;
+    font-size: 19px;
 }
 
+.icon-btn:active { transform: scale(0.94); }
+.icon-btn:focus-visible { outline: 2px solid var(--text-color); outline-offset: 2px; }
+
+/* ---- حذف سایه‌های دو آیکون و لوگوی فوتینو در تم روشن ---- */
+[data-theme="light"] .worldcup { filter: none; }
+[data-theme="light"] .app-title { text-shadow: none; }
 [data-theme="light"] .icon-btn {
-    text-shadow: 
-        0 0 3px rgba(0, 0, 0, 0.9),
-        0 0 6px rgba(0, 0, 0, 0.7),
-        0 0 10px rgba(0, 0, 0, 0.5),
-        0 2px 8px rgba(0, 0, 0, 0.8);
+    box-shadow:
+        inset 0 0 0 1px rgba(255, 255, 255, .10),
+        inset 2px 2px 1px -1px var(--lg-hi),
+        inset -2px -2px 1px -1px var(--lg-lo),
+        inset 0 -8px 12px -10px rgba(255, 255, 255, .18),
+        inset 0 8px 12px -10px rgba(255, 255, 255, .22);
 }
 
-/* ---- بنر شمارش معکوس شیشه‌ای چسبان ---- */
+/* =====================================================
+   بنر شمارش معکوس شیشه‌ای چسبان
+   ===================================================== */
 .countdown-sticky {
     position: -webkit-sticky;
     position: sticky;
@@ -255,6 +276,10 @@ body {
     animation: blink 1s ease infinite;
 }
 
+@keyframes blink {
+    50% { opacity: 0.4; }
+}
+
 /* استایل پرچم‌ها در شمارش معکوس */
 .cd-flag-wrapper {
     position: relative;
@@ -294,11 +319,9 @@ body {
     z-index: 2;
 }
 
-@keyframes blink {
-    50% { opacity: 0.4; }
-}
-
-/* ---- لیست مسابقات ---- */
+/* =====================================================
+   لیست مسابقات (صفحه اصلی — بدون تغییر)
+   ===================================================== */
 .match-container {
     max-width: 800px;
     margin: 0 auto;
@@ -373,14 +396,15 @@ body {
     z-index: 2;
 }
 
-.team-name {
+/* اسکوپ‌شده برای صفحه اصلی تا با کارت‌های «روز بازی» تداخل نکند */
+.match-item .team-name {
     font-size: 14px;
     font-weight: bold;
     color: var(--text-color);
     z-index: 2;
 }
 
-.match-center {
+.match-item .match-center {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -390,14 +414,14 @@ body {
     text-align: center;
 }
 
-.match-time {
+.match-item .match-time {
     font-size: 18px;
     font-weight: bold;
     color: var(--text-color);
     line-height: 1.2;
 }
 
-.live-status {
+.match-item .live-status {
     display: inline-flex;
     align-items: center;
     gap: 5px;
@@ -414,14 +438,16 @@ body {
     100% { transform: scale(1); opacity: 0.9; }
 }
 
-.match-league {
+.match-item .match-league {
     font-size: 11px;
     color: #888;
     margin-top: 5px;
     line-height: 1;
 }
 
-/* ===== مودال با افکت شیشه‌ای ===== */
+/* =====================================================
+   مودال با افکت شیشه‌ای
+   ===================================================== */
 .modal-overlay {
     position: fixed;
     top: 0;
@@ -527,51 +553,65 @@ body {
 [data-theme="dark"] .modal-content p { color: rgba(255, 255, 255, 0.6); }
 [data-theme="dark"] .modal-btn { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.15); color: #fff; }
 
-/* ===== دکمه اسکرول به بالا ===== */
+/* =====================================================
+   دکمه اسکرول به بالا — شیشه‌مایع، بالای نوبار (مثل سایت تستی)
+   ===================================================== */
 .scroll-top-btn {
     position: fixed;
-    bottom: 24px;
-    right: 24px;
+    bottom: calc(18px + 68px + 12px + env(safe-area-inset-bottom));
+    right: 20px;
     width: 48px;
     height: 48px;
     border-radius: 50%;
-    border: none;
-    color: #ffffff;
-    font-size: 20px;
+    border: 1px solid var(--border-color);
+    color: var(--text-color);
+    font-size: 18px;
     cursor: pointer;
-    z-index: 150;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: rgba(255, 255, 255, 0.08);
-    backdrop-filter: blur(12px) saturate(1.4) brightness(1.1);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2), 0 8px 32px rgba(0, 0, 0, 0.25);
+    z-index: 160;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    overflow: hidden;
+    isolation: isolate;
+    background: var(--lg-fill);
+    -webkit-backdrop-filter: blur(20px) saturate(1) brightness(1.06);
+            backdrop-filter: blur(20px) saturate(1) brightness(1.06);
+    box-shadow:
+        inset 0 0 0 1px rgba(255, 255, 255, .10),
+        inset 2px 2px 1px -1px var(--lg-hi),
+        inset -2px -2px 1px -1px var(--lg-lo),
+        inset 0 -12px 18px -12px rgba(255, 255, 255, .18),
+        inset 0 12px 18px -14px rgba(255, 255, 255, .22),
+        0 14px 34px -8px var(--lg-shadow);
     opacity: 0;
-    transform: scale(0.6);
+    transform: scale(0.6) translateY(6px);
     pointer-events: none;
-    transition: opacity 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.3s ease;
+    transition:
+        opacity .4s cubic-bezier(.34, 1.56, .64, 1),
+        transform .4s cubic-bezier(.34, 1.56, .64, 1),
+        background-color .3s ease,
+        box-shadow .25s;
+    will-change: transform, opacity;
 }
 
-.scroll-top-btn.show { opacity: 1; transform: scale(1); pointer-events: auto; }
-.scroll-top-btn:hover { background: rgba(255, 255, 255, 0.15); transform: scale(1.05); }
-
-[data-theme="light"] .scroll-top-btn { background: rgba(255, 255, 255, 0.15); color: #333333; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4), 0 8px 32px rgba(0, 0, 0, 0.12); }
-[data-theme="dark"] .scroll-top-btn { background: rgba(255, 255, 255, 0.06); color: #ffffff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15), 0 8px 32px rgba(0, 0, 0, 0.35); }
-
-/* رسپانسیو موبایل */
-@media (max-width: 480px) {
-    .scroll-top-btn { width: 42px; height: 42px; bottom: 16px; right: 16px; font-size: 16px; }
-    .modal-content { padding: 24px 18px; border-radius: 20px; width: 90%; }
-    .countdown-title { font-size: 11px; max-width: 160px; }
-    .time-segment span { font-size: 13px; }
-    .cd-flag-wrapper { width: 30px; height: 30px; }
-    .team-side { width: 35%; gap: 6px; }
-    .team-name { font-size: 12px; }
-    .match-time { font-size: 15px; }
-    .flag-wrapper { width: 28px; height: 28px; }
-    .trophy-icon { width: 35px; height: 35px; }
-    .app-title { font-size: 16px; }
+.scroll-top-btn::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(140deg, rgba(255,255,255,.75), rgba(255,255,255,0) 32%, rgba(255,255,255,0) 68%, rgba(255,255,255,.5));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+            mask-composite: exclude;
+    opacity: .8;
+    pointer-events: none;
 }
+
+.scroll-top-btn i { position: relative; z-index: 1; }
+.scroll-top-btn.show { opacity: 1; transform: scale(1) translateY(0); pointer-events: auto; }
+.scroll-top-btn:active { transform: scale(0.94); }
+.scroll-top-btn:focus-visible { outline: 2px solid var(--text-color); outline-offset: 2px; }
 
 /* ===================================================
    استایل‌های مربوط به اسکلتون لودینگ (Skeleton Loading)
@@ -627,7 +667,6 @@ body {
 /* ===================================================
    ویژگی‌های اختصاصی مسابقات باشگاهی
    =================================================== */
-
 .flag-wrapper.is-club {
     width: 40px;
     height: 40px;
@@ -652,17 +691,6 @@ body {
     display: block !important;
 }
 
-@media (max-width: 480px) {
-    .flag-wrapper.is-club {
-        width: 34px;
-        height: 34px;
-    }
-    .cd-flag-wrapper.is-club {
-        width: 36px;
-        height: 36px;
-    }
-}
-
 /* ===================================================
    استایل هایلایت برای کارت مسابقه هدف
    =================================================== */
@@ -673,14 +701,14 @@ body {
 }
 
 @keyframes highlightPulse {
-    0% { 
+    0% {
         transform: scale(1);
     }
-    50% { 
+    50% {
         transform: scale(1.015);
         box-shadow: 0 0 35px var(--highlight-shadow), 0 2px 5px var(--shadow-color) !important;
     }
-    100% { 
+    100% {
         transform: scale(1);
     }
 }
@@ -688,8 +716,6 @@ body {
 /* ===================================================
    انیمیشن تغییر تم دایره‌ای (سبک و روان با transform)
    =================================================== */
-
-/* دایره بزرگ‌شونده روی صفحه — فقط transform و opacity (روی GPU) */
 .theme-circle-reveal {
     position: fixed;
     border-radius: 50%;
@@ -736,5 +762,976 @@ body {
     opacity: 0.75;
 }
 
+/* =====================================================
+   صفحات (خانه / روز بازی / تنظیمات)
+   ===================================================== */
+[hidden] { display: none !important; }
 
+.page {
+    animation: pageIn .34s cubic-bezier(.2, .8, .2, 1) both;
+    padding-bottom: 20px;
+}
 
+@keyframes pageIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .page { animation: none; }
+}
+
+.page-head {
+    margin: 30px 20px 18px;
+}
+
+.page-head h1 {
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.3;
+    margin: 0;
+}
+
+.page-head p {
+    margin-top: 4px;
+    font-size: 13.5px;
+    color: var(--muted);
+}
+
+/* =====================================================
+   صفحه تنظیمات
+   ===================================================== */
+.group-title {
+    margin: 26px 20px 10px;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--muted);
+}
+
+.card-list {
+    background: var(--card-color);
+    border: var(--card-border);
+    border-radius: 28px;
+    overflow: hidden;
+    margin: 0 15px;
+}
+
+.card-list > * + * { border-top: 1px solid var(--border-color); }
+
+.set-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    min-height: 68px;
+    padding: 14px 18px;
+    color: inherit;
+    text-decoration: none;
+    background: none;
+    border: 0;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+    transition: background .15s;
+}
+
+.set-row:active { background: color-mix(in srgb, var(--text-color) 6%, transparent); }
+
+.set-row:focus-visible, .theme-tile:focus-visible, .icon-btn:focus-visible {
+    outline: 2px solid var(--text-color);
+    outline-offset: -2px;
+}
+
+.set-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 13px;
+    display: grid;
+    place-items: center;
+    flex: none;
+    color: var(--ic, #888);
+    background: color-mix(in srgb, var(--ic, #888) 17%, transparent);
+}
+
+.set-icon svg {
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.set-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.set-title {
+    font-size: 15.5px;
+    font-weight: 600;
+}
+
+.set-sub {
+    font-size: 12.5px;
+    color: var(--muted);
+    line-height: 1.6;
+}
+
+.set-chevron {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    fill: none;
+    stroke: var(--muted);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.theme-wrap { padding: 16px 18px 18px; }
+.theme-wrap .set-row { padding: 0; min-height: 0; cursor: default; }
+
+.theme-tiles {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.theme-tile {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 10px;
+    border-radius: 20px;
+    border: 2px solid var(--border-color);
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    transition: border-color .2s;
+}
+
+.theme-tile[aria-pressed="true"] { border-color: var(--text-color); }
+
+.mini {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 5px;
+    height: 66px;
+    padding: 9px;
+    border-radius: 12px;
+    border: 1px solid rgba(128, 128, 128, .25);
+}
+
+.mini i { display: block; height: 11px; border-radius: 6px; }
+.mini i:first-child { width: 62%; }
+.mini.dark { background: #141414; }
+.mini.dark i { background: #2c2c2e; }
+.mini.light { background: #eceef1; }
+.mini.light i { background: #fff; }
+
+.tile-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 4px 2px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.tile-check {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 2px solid var(--muted);
+    display: grid;
+    place-items: center;
+    transition: background .2s, border-color .2s;
+}
+
+.tile-check svg {
+    width: 12px;
+    height: 12px;
+    stroke: var(--bg-color);
+    stroke-width: 3;
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0;
+}
+
+.theme-tile[aria-pressed="true"] .tile-check {
+    background: var(--text-color);
+    border-color: var(--text-color);
+}
+
+.theme-tile[aria-pressed="true"] .tile-check svg { opacity: 1; }
+
+.switch {
+    position: relative;
+    width: 52px;
+    height: 32px;
+    flex: none;
+    direction: ltr;
+}
+
+.switch input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+    z-index: 1;
+}
+
+.switch .track {
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--text-color) 22%, transparent);
+    transition: background .25s;
+}
+
+.switch .thumb {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, .3);
+    transition: transform .3s cubic-bezier(.3, 1.4, .5, 1);
+}
+
+.switch input:checked ~ .track { background: #34c759; }
+.switch input:checked ~ .thumb { transform: translateX(20px); }
+.switch input:focus-visible ~ .track { outline: 2px solid var(--text-color); outline-offset: 2px; }
+
+.about { padding: 20px; }
+
+.about-head {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.about-logo {
+    width: 54px;
+    height: 54px;
+    border-radius: 17px;
+    display: grid;
+    place-items: center;
+    flex: none;
+    background: linear-gradient(145deg, #2a2d38, #12131a);
+    border: 1px solid rgba(255, 255, 255, .1);
+}
+
+.about-logo svg { width: 34px; height: 34px; }
+.about-name { font-size: 18px; font-weight: 700; }
+.about-tag { font-size: 12.5px; color: var(--muted); }
+
+.about p {
+    margin-top: 14px;
+    font-size: 14px;
+    line-height: 2;
+    color: color-mix(in srgb, var(--text-color) 82%, transparent);
+}
+
+.version {
+    margin: 30px 0 6px;
+    text-align: center;
+    font-size: 12.5px;
+    color: var(--muted);
+}
+
+/* =====================================================
+   توست (پیام کوتاه)
+   ===================================================== */
+.toast {
+    position: fixed;
+    z-index: 260;
+    left: 0;
+    right: 0;
+    margin-inline: auto;
+    width: max-content;
+    max-width: calc(100% - 48px);
+    bottom: calc(108px + env(safe-area-inset-bottom));
+    padding: 12px 20px;
+    border-radius: 999px;
+    background: var(--text-color);
+    color: var(--bg-color);
+    font-size: 13.5px;
+    font-weight: 500;
+    opacity: 0;
+    transform: translateY(8px);
+    pointer-events: none;
+    transition: opacity .25s, transform .25s;
+}
+
+.toast.show { opacity: 1; transform: none; }
+
+/* =====================================================
+   نوبار شیشه‌مایع (Liquid Glass Navbar - 3 تب)
+   ===================================================== */
+.lg-nav {
+    --lg-pad: 6px;
+    position: fixed;
+    z-index: 200;
+    left: 0;
+    right: 0;
+    margin-inline: auto;
+    bottom: calc(18px + env(safe-area-inset-bottom));
+    width: min(calc(100% - 64px), 340px);
+    height: 68px;
+    direction: ltr;
+    border-radius: 999px;
+    box-shadow: 0 14px 34px -8px var(--lg-shadow);
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.lg-glass, .lg-pill {
+    position: absolute;
+    border-radius: inherit;
+    pointer-events: none;
+    -webkit-backdrop-filter: blur(20px) saturate(1) brightness(1.06);
+    backdrop-filter: blur(20px) saturate(1) brightness(1.06);
+}
+
+.lg-glass {
+    inset: 0;
+    background: var(--lg-fill);
+    box-shadow:
+        inset 0 0 0 1px rgba(255, 255, 255, .10),
+        inset 2px 2px 1px -1px var(--lg-hi),
+        inset -2px -2px 1px -1px var(--lg-lo),
+        inset 0 -12px 18px -12px rgba(255, 255, 255, .18),
+        inset 0 12px 18px -14px rgba(255, 255, 255, .22);
+}
+
+.lg-glass::after, .lg-pill::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(140deg, rgba(255, 255, 255, .75), rgba(255, 255, 255, 0) 32%, rgba(255, 255, 255, 0) 68%, rgba(255, 255, 255, .5));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+            mask-composite: exclude;
+    opacity: .8;
+}
+
+.lg-pill {
+    top: var(--lg-pad);
+    left: 0;
+    height: calc(100% - var(--lg-pad) * 2);
+    width: var(--lg-iw, 100px);
+    background: var(--lg-pill);
+    box-shadow:
+        inset 0 0 0 1px rgba(255, 255, 255, .14),
+        inset 2px 2px 2px -1px var(--lg-hi),
+        inset -2px -2px 2px -1px var(--lg-lo),
+        0 6px 16px -6px var(--lg-shadow);
+    transform: translateX(var(--lg-x, 0px)) scale(var(--lg-s, 1));
+    transition: transform .55s cubic-bezier(.3, 1.45, .5, 1), background .25s, box-shadow .25s;
+    will-change: transform;
+}
+
+.lg-nav.no-anim .lg-pill { transition: none; }
+.lg-nav.is-grab .lg-pill { --lg-s: 1.12; background: color-mix(in srgb, var(--lg-pill) 120%, transparent); }
+.lg-nav.is-drag .lg-pill { transition: background .25s, box-shadow .25s, transform .12s linear; }
+
+.lg-items {
+    position: absolute;
+    inset: var(--lg-pad);
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+}
+
+.lg-item {
+    appearance: none;
+    background: none;
+    border: 0;
+    cursor: pointer;
+    font: inherit;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    color: var(--lg-fg-dim);
+    transition: color .25s;
+    border-radius: 999px;
+    font-family: 'Vazirmatn', system-ui, -apple-system, sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0;
+}
+
+.lg-item svg {
+    width: 24px;
+    height: 24px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.lg-item[aria-current="page"] { color: var(--lg-fg); }
+.lg-item:focus-visible { outline: 2px solid var(--lg-fg); outline-offset: -3px; }
+
+@media (prefers-reduced-motion: reduce) {
+    .lg-pill { transition: none; }
+}
+
+/* =====================================================
+   صفحه روز بازی — نوار تاریخ، خلاصه، تایم‌لاین
+   ===================================================== */
+.md-date-bar {
+    display: flex;
+    gap: 8px;
+    padding: 22px 15px 0;
+    margin-bottom: 12px;
+    align-items: center;
+    min-width: 0;
+}
+
+.md-dates {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    padding: 4px 0;
+    scroll-snap-type: x proximity;
+}
+
+.md-dates::-webkit-scrollbar { display: none; }
+
+.md-day {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    min-width: 52px;
+    padding: 9px 6px 11px;
+    border-radius: 16px;
+    background: var(--card-color);
+    border: 1px solid var(--border-color);
+    color: var(--text-color);
+    font: inherit;
+    cursor: pointer;
+    scroll-snap-align: center;
+    position: relative;
+    transition: transform .2s ease, background-color .2s, color .2s, border-color .2s, box-shadow .2s;
+}
+
+.md-day .md-day-name {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--muted);
+    transition: color .2s;
+    line-height: 1;
+}
+
+/* برچسب‌های ویژه: دیروز / امروز / فردا */
+.md-day .md-day-name.is-named { font-weight: 800; }
+
+.md-day .md-day-num {
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+
+.md-day[aria-pressed="true"] {
+    background: var(--text-color);
+    color: var(--bg-color);
+    border-color: var(--text-color);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 18px -6px rgba(0, 0, 0, .28);
+}
+
+.md-day[aria-pressed="true"] .md-day-name {
+    color: var(--bg-color);
+    opacity: .75;
+}
+
+.md-day.is-today:not([aria-pressed="true"])::after {
+    content: "";
+    position: absolute;
+    bottom: 5px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--text-color);
+    opacity: .55;
+}
+
+.md-selected-label {
+    font-size: 12.5px;
+    color: var(--muted);
+    margin: 2px 20px 14px;
+    font-weight: 500;
+}
+
+.md-section-title {
+    margin: 22px 20px 10px;
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--text-color);
+}
+
+.md-timeline {
+    display: flex;
+    flex-direction: column;
+    padding: 0 15px;
+}
+
+.md-timeline .match-card { margin-bottom: 6px; }
+
+/* گروه‌بندی لیگ‌ها (سبک فلش‌اسکور) */
+.md-league-group { margin-bottom: 14px; }
+.md-league-group:last-child { margin-bottom: 0; }
+.md-league-group .match-card:last-child { margin-bottom: 0; }
+
+.md-league-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 6px 10px;
+}
+
+.md-league-name {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-color);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.md-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 44px 24px 52px;
+    margin: 0 15px;
+    background: var(--card-color);
+    border: var(--card-border);
+    border-radius: 24px;
+}
+
+.md-empty svg {
+    width: 64px;
+    height: 64px;
+    fill: none;
+    stroke: var(--muted);
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    margin-bottom: 14px;
+    opacity: .85;
+}
+
+.md-empty-title {
+    font-size: 15.5px;
+    font-weight: 700;
+    color: var(--text-color);
+    margin-bottom: 6px;
+}
+
+.md-empty-sub {
+    font-size: 13px;
+    color: var(--muted);
+    max-width: 260px;
+    line-height: 1.75;
+}
+
+/* =====================================================
+   کارت مسابقه (روز بازی)
+   ===================================================== */
+.match-card {
+    --c1: #888;
+    --c2: #888;
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 6px;
+    min-height: 84px;
+    padding: 12px 18px;
+    margin-bottom: 8px;
+    border-radius: 30px;
+    overflow: hidden;
+    border: 1px solid var(--border-color);
+    background:
+        linear-gradient(90deg,
+            color-mix(in srgb, var(--c2) 26%, transparent),
+            transparent 42%,
+            transparent 58%,
+            color-mix(in srgb, var(--c1) 20%, transparent)
+        ),
+        var(--card-color);
+    transition: background-color var(--transition-duration),
+                border-color var(--transition-duration),
+                box-shadow var(--transition-duration);
+}
+
+.match-card .team {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.match-card .team.away { justify-content: flex-end; }
+
+.match-card .team-name {
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--text-color);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+}
+
+.match-card .crest {
+    width: 42px;
+    height: 48px;
+    flex: none;
+    display: block;
+    object-fit: contain;
+}
+
+.match-card .match-center {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    min-width: 92px;
+    text-align: center;
+}
+
+.match-card .match-main {
+    font-size: 22px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-color);
+    line-height: 1.1;
+}
+
+.match-card .match-main.live {
+    font-size: 17px;
+    color: var(--live);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.match-card .match-league {
+    font-size: 12.5px;
+    color: var(--muted);
+    line-height: 1;
+}
+
+/* نقطه زنده (مشترک) */
+.live-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--live);
+    flex: none;
+    animation: liveDotPulse 1.6s ease-in-out infinite;
+}
+
+@keyframes liveDotPulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: .45; transform: scale(.8); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .live-dot { animation: none; }
+}
+
+.match-card.is-past { opacity: .65; }
+
+@media (max-width: 380px) {
+    .match-card .team-name { font-size: 13px; }
+    .match-card .crest { width: 36px; height: 42px; }
+    .match-card .match-center { min-width: 78px; }
+    .match-card .match-main { font-size: 19px; }
+}
+
+/* =====================================================
+   کاروسل بزرگ بازی‌های مهم (Hero Carousel)
+   ===================================================== */
+.md-hero-carousel {
+    position: relative;
+    margin: 0 15px;
+    border-radius: 28px;
+    overflow: hidden;
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: grab;
+    outline: none;
+}
+
+.md-hero-carousel:active { cursor: grabbing; }
+.md-hero-carousel:focus-visible { outline: 2px solid var(--text-color); outline-offset: 3px; }
+
+.md-hero-track {
+    display: flex;
+    will-change: transform;
+    transition: transform .55s cubic-bezier(.3, 1.15, .45, 1);
+}
+
+.md-hero-track.is-drag { transition: none; }
+
+.md-hero-slide {
+    flex: 0 0 100%;
+    min-width: 0;
+}
+
+.md-hero-card {
+    position: relative;
+    min-height: 210px;
+    display: flex;
+    flex-direction: column;
+    padding: 20px 16px 14px;
+    border-radius: 28px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, .16);
+    /* پس‌زمینه اختصاصی روز بازی + لایه‌ی تیره‌ی ملایم برای خوانایی متن
+       لایه‌ی آخر وقتی تصویر بارگذاری نشود، به‌عنوان جایگزین نمایش داده می‌شود */
+    background-image:
+        linear-gradient(180deg, rgba(9, 11, 16, .16) 0%, rgba(9, 11, 16, .48) 100%),
+        url('assets/matcday-card.webp'),
+        linear-gradient(140deg, #1d2f4e 0%, #23252b 52%, #3a2438 100%);
+    background-position: center;
+    background-size: cover;
+    background-repeat: no-repeat;
+    box-shadow: 0 20px 44px -20px rgba(0, 0, 0, .45);
+}
+
+.md-hero-card.is-past { opacity: .78; }
+
+.md-hero-main {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 8px;
+    flex: 1; /* تیم‌ها و ساعت در فضای بالای کارت */
+}
+
+/* ردیف پایینی کارت — جای شمارش معکوس */
+.md-hero-bottom {
+    display: flex;
+    justify-content: center;
+    margin-top: 10px;
+}
+
+.md-hero-team {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+/* لوگوی تیم‌ها — بدون پس‌زمینه دایره‌ای */
+.md-hero-logo {
+    width: 66px;
+    height: 66px;
+    object-fit: contain;
+    display: block;
+    flex: none;
+}
+
+.md-hero-team-name {
+    font-size: 16px;
+    font-weight: 700;
+    color: #ffffff;
+    text-shadow: 0 1px 8px rgba(0, 0, 0, .4);
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.md-hero-center {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: 112px;
+}
+
+.md-hero-time {
+    font-size: 26px;
+    font-weight: 800;
+    color: #ffffff;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 1px 8px rgba(0, 0, 0, .4);
+}
+
+.md-hero-time.is-past { color: rgba(255, 255, 255, .6); }
+
+.md-hero-live {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 15px;
+    font-weight: 800;
+    color: #ff5d5d;
+}
+
+.md-hero-cd {
+    display: flex;
+    align-items: flex-start;
+    gap: 5px;
+    direction: ltr;
+}
+
+.md-hc-seg {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    min-width: 36px;
+    padding: 6px 4px 5px;
+    border-radius: 11px;
+    background: rgba(9, 11, 16, .42);
+    border: 1px solid rgba(255, 255, 255, .17);
+}
+
+.md-hc-seg b {
+    font-size: 14.5px;
+    font-weight: 800;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    color: #ffffff;
+}
+
+.md-hc-seg small {
+    font-size: 8.5px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, .62);
+}
+
+.md-hc-sep {
+    font-size: 12px;
+    font-weight: 800;
+    color: rgba(255, 255, 255, .62);
+    padding-top: 8px;
+}
+
+.md-hero-started {
+    font-size: 13px;
+    font-weight: 700;
+    color: #ff5d5d;
+}
+
+/* نقاط نشانگر کاروسل + نوار پیشرفت */
+.md-carousel-dots {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+    padding: 14px 0 2px;
+}
+
+.md-dot {
+    position: relative;
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    border: 0;
+    padding: 0;
+    background: color-mix(in srgb, var(--text-color) 22%, transparent);
+    cursor: pointer;
+    overflow: hidden;
+    transition: width .35s ease, background-color .3s ease;
+}
+
+.md-dot.active { width: 26px; }
+
+.md-dot-fill {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--text-color);
+    transform-origin: 100% 50%;
+    transform: scaleX(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .md-hero-track { transition: none; }
+}
+
+/* =====================================================
+   رسپانسیو موبایل
+   ===================================================== */
+@media (max-width: 480px) {
+    .worldcup { width: 38px; height: 38px; }
+    .app-title { font-size: 16px; }
+    .icon-btn { width: 40px; height: 40px; }
+    .icon-btn i { font-size: 17px; }
+    .scroll-top-btn {
+        width: 44px;
+        height: 44px;
+        right: 16px;
+        font-size: 16px;
+        bottom: calc(18px + 68px + 10px + env(safe-area-inset-bottom));
+    }
+    .modal-content { padding: 24px 18px; border-radius: 20px; width: 90%; }
+    .countdown-title { font-size: 11px; max-width: 160px; }
+    .time-segment span { font-size: 13px; }
+    .cd-flag-wrapper { width: 30px; height: 30px; }
+    .cd-flag-wrapper.is-club { width: 36px; height: 36px; }
+    .team-side { width: 35%; gap: 6px; }
+    .match-item .team-name { font-size: 12px; }
+    .match-item .match-time { font-size: 15px; }
+    .flag-wrapper { width: 28px; height: 28px; }
+    .flag-wrapper.is-club { width: 34px; height: 34px; }
+    .md-day { min-width: 48px; padding: 8px 5px 10px; }
+    .md-day .md-day-num { font-size: 16px; }
+    .md-hero-logo { width: 58px; height: 58px; }
+    .md-hero-team-name { font-size: 14.5px; }
+    .md-hero-time { font-size: 23px; }
+    .md-hc-seg { min-width: 33px; }
+}
+
+@media (max-width: 380px) {
+    .md-hero-card { min-height: 192px; }
+    .md-hero-center { min-width: 100px; }
+    .md-hero-logo { width: 52px; height: 52px; }
+    .md-hero-team-name { font-size: 13.5px; }
+    .md-hero-time { font-size: 21px; }
+    .md-hc-seg { min-width: 30px; }
+    .md-hc-seg b { font-size: 13.5px; }
+}
