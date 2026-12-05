@@ -603,18 +603,10 @@ function selectMatchdayDate(d) {
 }
 
 function renderMatchday() {
-    const label = document.getElementById('md-selected-date');
     const timeline = document.getElementById('md-timeline');
     const importantWrap = document.getElementById('md-important-wrap');
     const timelineTitle = document.getElementById('md-timeline-title');
     if (!timeline) return;
-
-    if (label && mdSelectedDate) {
-        const fa = new Intl.DateTimeFormat('fa-IR', {
-            weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
-        });
-        label.textContent = fa.format(mdSelectedDate);
-    }
 
     const dayMatches = (allMatches || []).filter(m => m.date === mdSelectedDateStr);
 
