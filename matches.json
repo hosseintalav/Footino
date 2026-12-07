@@ -206,5 +206,124 @@
     "team2Image": "assets/logo/laliga/real-betis.png",
     "league": "لالیگا اسپانیا",
     "isClub": true
+  },
+  {
+    "date": "2026-12-07",
+    "time": "16:30",
+    "team1": "ژاپن",
+    "team1Image": "https://flagcdn.com/jp.svg",
+    "team2": "فرانسه",
+    "team2Image": "https://flagcdn.com/fr.svg",
+    "league": "جام جهانی زیر ۱۷ سال"
+  },
+  {
+    "date": "2026-12-07",
+    "time": "17:30",
+    "team1": "ایتالیا",
+    "team1Image": "https://flagcdn.com/it.svg",
+    "team2": "برزیل",
+    "team2Image": "https://flagcdn.com/br.svg",
+    "league": "جام جهانی زیر ۱۷ سال"
+  },
+  {
+    "date": "2026-12-07",
+    "time": "18:30",
+    "team1": "مالی",
+    "team1Image": "https://flagcdn.com/ml.svg",
+    "team2": "سنگال",
+    "team2Image": "https://flagcdn.com/sn.svg",
+    "league": "جام جهانی زیر ۱۷ سال"
+  },
+  {
+    "date": "2026-12-07",
+    "time": "19:30",
+    "team1": "اسپانیا",
+    "team1Image": "https://flagcdn.com/es.svg",
+    "team2": "آرژانتین",
+    "team2Image": "https://flagcdn.com/ar.svg",
+    "league": "جام جهانی زیر ۱۷ سال",
+    "countdown": true
+  },
+  {
+    "date": "2026-12-07",
+    "time": "19:30",
+    "team1": "النصر",
+    "team1Image": "assets/logo/saudi-pro-league/al-nassr.png",
+    "team2": "الغرافه",
+    "team2Image": "assets/logo/no-image.png",
+    "league": "لیگ نخبگان آسیا",
+    "isClub": true
+  },
+  {
+    "date": "2026-12-07",
+    "time": "23:30",
+    "team1": "آ اک آتن",
+    "team1Image": "assets/logo/no-image.png",
+    "team2": "گالاتاسرای",
+    "team2Image": "assets/logo/other/galatasaray.png",
+    "league": "لیگ قهرمانان اروپا",
+    "isClub": true
+  },
+  {
+    "date": "2026-12-07",
+    "time": "23:30",
+    "team1": "استون ویلا",
+    "team1Image": "assets/logo/premier-league/aston-villa.png",
+    "team2": "پاریس سن ژرمن",
+    "team2Image": "assets/logo/ligue-1/psg.png",
+    "league": "لیگ قهرمانان اروپا",
+    "isClub": true
+  },
+  {
+    "date": "2026-12-07",
+    "time": "23:30",
+    "team1": "بارسلونا",
+    "team1Image": "assets/logo/laliga/barcelona.png",
+    "team2": "منچستر سیتی",
+    "team2Image": "assets/logo/premier-league/manchester-city.png",
+    "league": "لیگ قهرمانان اروپا",
+    "isClub": true,
+    "countdown": true,
+    "notify": true
+  },
+  {
+    "date": "2026-12-07",
+    "time": "23:30",
+    "team1": "بایرن مونیخ",
+    "team1Image": "assets/logo/bundesliga/bayern-munich.png",
+    "team2": "اسلاویا پراگ",
+    "team2Image": "assets/logo/no-image.png",
+    "league": "لیگ قهرمانان اروپا",
+    "isClub": true
+  },
+  {
+    "date": "2026-12-07",
+    "time": "23:30",
+    "team1": "رم",
+    "team1Image": "assets/logo/serie-a/roma.png",
+    "team2": "اسپورتینگ لیسبون",
+    "team2Image": "assets/logo/other/sporting-lisbon.png",
+    "league": "لیگ قهرمانان اروپا",
+    "isClub": true
+  },
+  {
+    "date": "2026-12-07",
+    "time": "23:30",
+    "team1": "منچستر یونایتد",
+    "team1Image": "assets/logo/premier-league/manchester-united.png",
+    "team2": "آر بی لایپزیگ",
+    "team2Image": "assets/logo/bundesliga/rb-leipzig.png",
+    "league": "لیگ قهرمانان اروپا",
+    "isClub": true
+  },
+  {
+    "date": "2026-12-07",
+    "time": "23:30",
+    "team1": "ناپولی",
+    "team1Image": "assets/logo/serie-a/napoli.png",
+    "team2": "کلوب پروژ",
+    "team2Image": "assets/logo/no-image.png",
+    "league": "لیگ قهرمانان اروپا",
+    "isClub": true
   }
 ]
