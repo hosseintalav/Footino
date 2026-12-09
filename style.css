@@ -1,4 +1,4 @@
-* تنظیمات کلی و حذف افکت آبی مرورگر */
+/* تنظیمات کلی و حذف افکت آبی مرورگر */
 * {
     -webkit-tap-highlight-color: transparent;
     outline: none;
@@ -2008,16 +2008,14 @@ body {
     .live-badge-dot::after { animation: none; }
 }
 
-/* خانه: نتیجه همیشه وسط کارت؛ زیرش «زنده» و بعد نام لیگ */
-.match-item {
-    min-height: 88px;
-}
+/* خانه: نتیجه همان جای قبلی؛ «زنده» زیر نتیجه و نام لیگ زیر آن — بدون تغییر ارتفاع کارت */
 .match-item .match-center {
     position: relative;
+    transform: translateY(-8px);
 }
 .match-item .live-badge {
     position: absolute;
-    top: calc(100% + 4px);
+    top: calc(100% + 3px);
     left: 50%;
     transform: translateX(-50%);
     z-index: 3;
@@ -2034,7 +2032,7 @@ body {
     margin: 0;
 }
 .match-item.is-live .match-center > .match-league {
-    top: calc(100% + 21px);
+    top: calc(100% + 19px);
 }
 
 .match-item .live-status.live-with-score {
