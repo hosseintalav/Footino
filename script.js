@@ -95,13 +95,11 @@ function getMatchId(match) {
 }
 
 function isMatchFuture(m) {
-    if (m.live === true) return false;
-    return getMatchDateTime(m).getTime() > Date.now();
+    return getMatchState(m) === 'upcoming';
 }
 
 function isMatchPast(m) {
-    if (m.live === true) return false;
-    return getMatchDateTime(m).getTime() < Date.now();
+    return getMatchState(m) === 'finished';
 }
 
 // --- لوگوی پیش‌فرض بر اساس تم فعلی ---
@@ -172,39 +170,744 @@ const TEAM_COLORS = {
     'الحزم': '#1E8449'
 };
 
-function getTeamColor(name) {
-    return TEAM_COLORS[name] || '#666666';
+const TEAM_COLOR_FALLBACK = '#666666';
+const LOGO_COLOR_KEY = 'footino-logo-colors-v1';
+let logoColorCache = {};
+try { logoColorCache = JSON.parse(localStorage.getItem(LOGO_COLOR_KEY) || '{}') || {}; } catch (e) { logoColorCache = {}; }
+const logoColorPending = {};
+
+// رنگ تیم: اول رنگ دستی بالا، بعد رنگی که از خود لوگو استخراج شده
+function getTeamColor(name, logo) {
+    if (TEAM_COLORS[name]) return TEAM_COLORS[name];
+    if (logo && !isDefaultLogoImage(logo) && logoColorCache[logo]) return logoColorCache[logo];
+    return TEAM_COLOR_FALLBACK;
+}
+
+function hasKnownTeamColor(name, logo) {
+    return !!(TEAM_COLORS[name] || (logo && logoColorCache[logo]));
+}
+
+// استخراج رنگ غالب لوگو با canvas (لوگوهای محلی و CDN فوتبالی هر دو اجازه CORS دارند)
+function extractLogoColor(src) {
+    if (!src || isDefaultLogoImage(src)) return Promise.resolve(null);
+    if (logoColorCache[src]) return Promise.resolve(logoColorCache[src]);
+    if (logoColorPending[src]) return logoColorPending[src];
+
+    logoColorPending[src] = new Promise(resolve => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.decoding = 'async';
+        const done = color => {
+            delete logoColorPending[src];
+            if (color) {
+                logoColorCache[src] = color;
+                try { localStorage.setItem(LOGO_COLOR_KEY, JSON.stringify(logoColorCache)); } catch (e) {}
+            }
+            resolve(color);
+        };
+        img.onload = () => {
+            try {
+                const S = 32;
+                const cv = document.createElement('canvas');
+                cv.width = S; cv.height = S;
+                const ctx = cv.getContext('2d', { willReadFrequently: true });
+                ctx.drawImage(img, 0, 0, S, S);
+                const px = ctx.getImageData(0, 0, S, S).data;
+                // دسته‌بندی رنگ‌ها؛ پیکسل‌های پررنگ‌تر وزن بیشتری دارند
+                const buckets = {};
+                let gr = 0, gg = 0, gb = 0, gn = 0;
+                for (let i = 0; i < px.length; i += 4) {
+                    const a = px[i + 3];
+                    if (a < 128) continue;
+                    const r = px[i], g = px[i + 1], b = px[i + 2];
+                    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+                    const sat = max === 0 ? 0 : (max - min) / max;
+                    gr += r; gg += g; gb += b; gn++;
+                    if (sat < 0.28 || max < 40) continue;
+                    const key = (r >> 5) + ',' + (g >> 5) + ',' + (b >> 5);
+                    const w = 1 + sat * 2;
+                    const bk = buckets[key] || (buckets[key] = { r: 0, g: 0, b: 0, n: 0, w: 0 });
+                    bk.r += r; bk.g += g; bk.b += b; bk.n++; bk.w += w;
+                }
+                let best = null;
+                for (const k in buckets) if (!best || buckets[k].w > best.w) best = buckets[k];
+                const hex = (r, g, b) => '#' + [r, g, b].map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+                if (best && best.n >= Math.max(6, gn * 0.04)) {
+                    done(hex(best.r / best.n, best.g / best.n, best.b / best.n));
+                } else if (gn > 0) {
+                    // لوگوی تقریباً بی‌رنگ (سفید/سیاه/خاکستری)
+                    done(hex(gr / gn, gg / gn, gb / gn));
+                } else {
+                    done(null);
+                }
+            } catch (e) {
+                done(null);
+            }
+        };
+        img.onerror = () => done(null);
+        img.src = src;
+    });
+    return logoColorPending[src];
+}
+
+// برای کارت‌هایی که رنگ تیمشان هنوز معلوم نیست، رنگ را از لوگو بگیر و روی کارت اعمال کن
+function applyLogoColors(root) {
+    if (!root) return;
+    root.querySelectorAll('[data-logo1], [data-logo2]').forEach(el => {
+        [['1', el.dataset.logo1], ['2', el.dataset.logo2]].forEach(([n, src]) => {
+            if (!src) return;
+            extractLogoColor(src).then(color => {
+                if (color && el.isConnected) el.style.setProperty('--c' + n, color);
+            });
+        });
+    });
+}
+
+/* =====================================================
+   اتصال به فوتبالی (footballi.net) — نتایج زنده و برنامه خودکار
+   ===================================================== */
+const FB_API = 'https://api.footballi.net/api/v2/match/tab/';
+const FB_RANGE_BEFORE = 3;          // چند روز قبل از امروز دریافت شود (برای نتایج صفحه روز بازی)
+const FB_RANGE_AFTER = 4;           // امروز + ۳ روز بعد (+۱ روز حاشیه برای اختلاف ساعت)
+const FB_LIVE_POLL_MS = 30 * 1000;  // به‌روزرسانی بازی‌های در جریان
+const FB_FULL_POLL_MS = 10 * 60 * 1000; // به‌روزرسانی کامل برنامه
+const FB_FETCH_TIMEOUT_MS = 15000;
+const LIVE_FALLBACK_MS = 130 * 60 * 1000;   // اگر داده فوتبالی نبود: رفتار قبلی سایت
+const LIVE_MAX_MS = 5 * 60 * 60 * 1000;     // سقف ایمنی: بعد از ۵ ساعت حتماً پایان‌یافته
+const HOME_KEEP_FINISHED_MS = 12 * 60 * 60 * 1000; // بازی تمام‌شده‌ی دیروز تا ۱۲ ساعت بعد از شروع در خانه می‌ماند
+
+// [نام فارسی در سایت ما, مسیر لوگو, شناسه‌های تیم در فوتبالی, (اختیاری) نام‌های انگلیسی جایگزین]
+const SUPPORTED_TEAMS = [
+    ["آرسنال", "assets/logo/premier-league/arsenal.png", [591]],
+    ["استون ویلا", "assets/logo/premier-league/aston-villa.png", [586]],
+    ["بورنموث", "assets/logo/premier-league/bournemouth.png", [691]],
+    ["برنتفورد", "assets/logo/premier-league/brentford.png", [684]],
+    ["برایتون", "assets/logo/premier-league/brighton-&-hove-albion.png", [686]],
+    ["چلسی", "assets/logo/premier-league/chelsea.png", [598]],
+    ["کاونتری سیتی", "assets/logo/premier-league/coventry-city.png", [5584]],
+    ["کریستال پالاس", "assets/logo/premier-league/crystal-palace.png", [592]],
+    ["اورتون", "assets/logo/premier-league/everton.png", [582]],
+    ["فولام", "assets/logo/premier-league/fulham.png", [703]],
+    ["هال سیتی", "assets/logo/premier-league/hull-city.png", [584]],
+    ["ایپسویچ تاون", "assets/logo/premier-league/ipswich-town.png", [702]],
+    ["لیدز یونایتد", "assets/logo/premier-league/leeds-united.png", [695]],
+    ["لیورپول", "assets/logo/premier-league/liverpool.png", [593]],
+    ["منچستر سیتی", "assets/logo/premier-league/manchester-city.png", [596]],
+    ["منچستر یونایتد", "assets/logo/premier-league/manchester-united.png", [579]],
+    ["نیوکاسل", "assets/logo/premier-league/newcastle-united.png", [595]],
+    ["ناتینگهام فارست", "assets/logo/premier-league/nottingham-forest.png", [696]],
+    ["ساندرلند", "assets/logo/premier-league/sunderland.png", [588]],
+    ["تاتنهام", "assets/logo/premier-league/tottenham-hotspur.png", [590]],
+    ["آلاوس", "assets/logo/laliga/alaves.png", [839]],
+    ["اتلتیک بیلبائو", "assets/logo/laliga/athletic-bilbao.png", [652]],
+    ["اتلتیکو مادرید", "assets/logo/laliga/atletico-madrid.png", [661]],
+    ["بارسلونا", "assets/logo/laliga/barcelona.png", [669]],
+    ["سلتاویگو", "assets/logo/laliga/celta-vigo.png", [866]],
+    ["دپورتیوو لاکرونیا", "assets/logo/laliga/deportivo-a-coruna.png", [868]],
+    ["الچه", "assets/logo/laliga/elche.png", [867]],
+    ["اسپانیول", "assets/logo/laliga/espanyol.png", [865]],
+    ["ختافه", "assets/logo/laliga/getafe.png", [877]],
+    ["لوانته", "assets/logo/laliga/levante.png", [876]],
+    ["مالاگا", "assets/logo/laliga/malaga.png", [869]],
+    ["اوساسونا", "assets/logo/laliga/osasuna.png", [840]],
+    ["راسینگ سانتاندر", "assets/logo/laliga/racing-santander.png", [7755]],
+    ["رایو وایکانو", "assets/logo/laliga/rayo-vallecano.png", [874]],
+    ["رئال بتیس", "assets/logo/laliga/real-betis.png", [843]],
+    ["رئال مادرید", "assets/logo/laliga/real-madrid.png", [662]],
+    ["رئال سوسیداد", "assets/logo/laliga/real-sociedad.png", [873]],
+    ["سویا", "assets/logo/laliga/sevilla.png", [864]],
+    ["والنسیا", "assets/logo/laliga/valencia.png", [875]],
+    ["ویارئال", "assets/logo/laliga/villarreal.png", [872]],
+    ["آتالانتا", "assets/logo/serie-a/atalanta.png", [739]],
+    ["بولونیا", "assets/logo/serie-a/bologna.png", [1291]],
+    ["کالیاری", "assets/logo/serie-a/cagliari.png", [748]],
+    ["کومو", "assets/logo/serie-a/como.png", [2190]],
+    ["فیورنتینا", "assets/logo/serie-a/fiorentina.png", [738]],
+    ["فروزینونه", "assets/logo/serie-a/frosinone.png", [1296]],
+    ["جنوا", "assets/logo/serie-a/genoa.png", [744]],
+    ["اینتر میلان", "assets/logo/serie-a/inter.png", [750]],
+    ["یوونتوس", "assets/logo/serie-a/juventus.png", [658]],
+    ["لاتزیو", "assets/logo/serie-a/lazio.png", [737]],
+    ["لچه", "assets/logo/serie-a/lecce.png", [4280]],
+    ["میلان", "assets/logo/serie-a/milan.png", [736]],
+    ["مونتزا", "assets/logo/serie-a/monza.png", [2669]],
+    ["ناپولی", "assets/logo/serie-a/napoli.png", [651]],
+    ["پارما", "assets/logo/serie-a/parma.png", [742]],
+    ["رم", "assets/logo/serie-a/roma.png", [666]],
+    ["ساسولو", "assets/logo/serie-a/sassuolo.png", [747]],
+    ["تورینو", "assets/logo/serie-a/torino.png", [749]],
+    ["اودینزه", "assets/logo/serie-a/udinese.png", [751]],
+    ["ونتزیا", "assets/logo/serie-a/venezia.png", [4087]],
+    ["آگزبورگ", "assets/logo/bundesliga/augsburg.png", [713]],
+    ["بایرن مونیخ", "assets/logo/bundesliga/bayern-munich.png", [670]],
+    ["دورتموند", "assets/logo/bundesliga/dortmund.png", [655]],
+    ["آینتراخت فرانکفورت", "assets/logo/bundesliga/eintracht-frankfurt.png", [707]],
+    ["الفرسبرگ", "assets/logo/bundesliga/elversberg.png", [1930]],
+    ["فرایبورگ", "assets/logo/bundesliga/freiburg.png", [708]],
+    ["هامبورگ", "assets/logo/bundesliga/hamburger-sv.png", [715]],
+    ["هوفنهایم", "assets/logo/bundesliga/hoffenheim.png", [712]],
+    ["کلن", "assets/logo/bundesliga/koln.png", [714]],
+    ["بایر لورکوزن", "assets/logo/bundesliga/leverkusen.png", [650]],
+    ["ماینتس", "assets/logo/bundesliga/mainz-05.png", [717]],
+    ["مونشن گلادباخ", "assets/logo/bundesliga/monchengladbach.png", [718]],
+    ["پادربورن", "assets/logo/bundesliga/paderborn.png", [716]],
+    ["آر بی لایپزیگ", "assets/logo/bundesliga/rb-leipzig.png", [1570]],
+    ["شالکه", "assets/logo/bundesliga/schalke-04.png", [671]],
+    ["اشتوتگارت", "assets/logo/bundesliga/stuttgart.png", [719]],
+    ["یونیون برلین", "assets/logo/bundesliga/union-berlin.png", [1648]],
+    ["وردر برمن", "assets/logo/bundesliga/werder-bremen.png", [711]],
+    ["آنژه", "assets/logo/ligue-1/angers.png", [1692]],
+    ["اکسر", "assets/logo/ligue-1/auxerre.png", [1399]],
+    ["برست", "assets/logo/ligue-1/brest.png", [1697]],
+    ["لو اور", "assets/logo/ligue-1/le-havre.png", [1582]],
+    ["لو مان", "assets/logo/ligue-1/le-mans.png", [5871]],
+    ["لانس", "assets/logo/ligue-1/lens.png", [764]],
+    ["لیل", "assets/logo/ligue-1/lille.png", [644]],
+    ["لوریان", "assets/logo/ligue-1/lorient.png", [769]],
+    ["لیون", "assets/logo/ligue-1/lyon.png", [767]],
+    ["مارسی", "assets/logo/ligue-1/marseille.png", [755]],
+    ["موناکو", "assets/logo/ligue-1/monaco.png", [659]],
+    ["نیس", "assets/logo/ligue-1/nice.png", [765]],
+    ["پاریس اف‌سی", "assets/logo/ligue-1/paris-fc.png", [22637]],
+    ["پاریس سن ژرمن", "assets/logo/ligue-1/psg.png", [665]],
+    ["رن", "assets/logo/ligue-1/rennes.png", [768]],
+    ["استراسبورگ", "assets/logo/ligue-1/strasbourg.png", [2125]],
+    ["تولوز", "assets/logo/ligue-1/toulouse.png", [766]],
+    ["تروا", "assets/logo/ligue-1/troyes.png", [1802]],
+    ["ابها", "assets/logo/saudi-pro-league/abha.png", [11123]],
+    ["الاهلی عربستان", "assets/logo/saudi-pro-league/al-ahli.png", [4712]],
+    ["الدریه", "assets/logo/saudi-pro-league/al-diriyah.png", [19614]],
+    ["الاتفاق", "assets/logo/saudi-pro-league/al-ettifaq.png", [7664]],
+    ["الفیصلی", "assets/logo/saudi-pro-league/al-faisaly.png", [3204]],
+    ["الفتح", "assets/logo/saudi-pro-league/al-fateh.png", [971]],
+    ["الفیحا", "assets/logo/saudi-pro-league/al-fayha.png", [11142]],
+    ["الحزم", "assets/logo/saudi-pro-league/al-hazem.png", [11134]],
+    ["الهلال", "assets/logo/saudi-pro-league/al-hilal.png", [958]],
+    ["الاتحاد عربستان", "assets/logo/saudi-pro-league/al-ittihad.png", [963]],
+    ["الخلیج", "assets/logo/saudi-pro-league/al-khaleej.png", [10977]],
+    ["الخلود", "assets/logo/saudi-pro-league/al-kholood.png", [22095]],
+    ["النصر", "assets/logo/saudi-pro-league/al-nassr.png", [944]],
+    ["القادسیه", "assets/logo/saudi-pro-league/al-qadsiah.png", [7829]],
+    ["الریاض", "assets/logo/saudi-pro-league/al-riyadh.png", [21872]],
+    ["الشباب", "assets/logo/saudi-pro-league/al-shabab.png", [945]],
+    ["التعاون", "assets/logo/saudi-pro-league/al-taawoun.png", [4667]],
+    ["نیوم", "assets/logo/saudi-pro-league/neom.png", [27508]],
+    ["آتلانتا یونایتد", "assets/logo/mls/atlanta-united.png", [], ["Atlanta United", "Atlanta United FC"]],
+    ["آستین اف‌سی", "assets/logo/mls/austins-fc.png", [], ["Austin FC", "Austin"]],
+    ["سی‌اف مونترال", "assets/logo/mls/cf-montreal.png", [], ["CF Montreal", "CF Montréal", "Montreal", "Montreal Impact"]],
+    ["شارلوت اف‌سی", "assets/logo/mls/charlotte-fc.png", [], ["Charlotte FC", "Charlotte"]],
+    ["شیکاگو فایر", "assets/logo/mls/chicago-fire-fc.png", [], ["Chicago Fire", "Chicago Fire FC"]],
+    ["کلرادو رپیدز", "assets/logo/mls/colorado-rapids.png", [], ["Colorado Rapids"]],
+    ["کلمبوس کرو", "assets/logo/mls/columbus-crew.png", [1391]],
+    ["دی‌سی یونایتد", "assets/logo/mls/dc-united.png", [], ["DC United", "D.C. United"]],
+    ["اف‌سی سینسیناتی", "assets/logo/mls/fc-cincinnati.png", [], ["FC Cincinnati", "Cincinnati"]],
+    ["اف‌سی دالاس", "assets/logo/mls/fc-dallas.png", [], ["FC Dallas", "Dallas"]],
+    ["هیوستون دینامو", "assets/logo/mls/houston-dynamo.png", [], ["Houston Dynamo", "Houston Dynamo FC"]],
+    ["اینتر میامی", "assets/logo/mls/inter-miami-cf.png", [], ["Inter Miami", "Inter Miami CF"]],
+    ["ال‌ای گلکسی", "assets/logo/mls/la-galaxy.png", [], ["LA Galaxy", "Los Angeles Galaxy"]],
+    ["لس آنجلس اف‌سی", "assets/logo/mls/los-angeles-fc.png", [], ["Los Angeles FC", "LAFC"]],
+    ["مینسوتا یونایتد", "assets/logo/mls/minnesota-united-fc.png", [], ["Minnesota United", "Minnesota United FC"]],
+    ["نشویل اس‌سی", "assets/logo/mls/nashville-sc.png", [], ["Nashville SC", "Nashville"]],
+    ["نیوانگلند رولوشن", "assets/logo/mls/new-england-revolution.png", [], ["New England Revolution", "New England"]],
+    ["نیویورک سیتی اف‌سی", "assets/logo/mls/new-york-city-fc.png", [], ["New York City FC", "New York City", "NYCFC"]],
+    ["نیویورک رد بولز", "assets/logo/mls/new-york-red-bulls.png", [], ["New York Red Bulls", "NY Red Bulls"]],
+    ["اورلاندو سیتی", "assets/logo/mls/orlando-city.png", [], ["Orlando City", "Orlando City SC"]],
+    ["فیلادلفیا یونیون", "assets/logo/mls/philadelphia-union.png", [], ["Philadelphia Union"]],
+    ["پورتلند تیمبرز", "assets/logo/mls/portland-timbers.png", [], ["Portland Timbers"]],
+    ["رئال سالت لیک", "assets/logo/mls/real-salt-lake.png", [], ["Real Salt Lake"]],
+    ["سن دیگو اف‌سی", "assets/logo/mls/san-diego-fc.png", [], ["San Diego FC", "San Diego"]],
+    ["سن خوزه ارت‌کویکز", "assets/logo/mls/san-jose-earthquakes.png", [], ["San Jose Earthquakes"]],
+    ["سیاتل ساندرز", "assets/logo/mls/seattle-sounders-fc.png", [], ["Seattle Sounders", "Seattle Sounders FC"]],
+    ["اسپورتینگ کانزاس سیتی", "assets/logo/mls/sporting-kansas-city.png", [], ["Sporting Kansas City", "Sporting KC"]],
+    ["سنت لوئیس سیتی", "assets/logo/mls/st-louis-city-sc.png", [21681]],
+    ["تورنتو اف‌سی", "assets/logo/mls/toronto-fc.png", [], ["Toronto FC", "Toronto"]],
+    ["ونکوور وایت‌کپس", "assets/logo/mls/vancouver-whitecaps-fc.png", [], ["Vancouver Whitecaps", "Vancouver Whitecaps FC"]],
+    ["گالاتاسرای", "assets/logo/other/galatasaray.png", [656]],
+    ["فنرباغچه", "assets/logo/other/fenerbahce.png", [885]],
+    ["بشیکتاش", "assets/logo/other/besiktas.png", [642]],
+    ["سلتیک", "assets/logo/other/celtic.png", [622]],
+    ["بنفیکا", "assets/logo/other/benfica.png", [654]],
+    ["اسپورتینگ لیسبون", "assets/logo/other/sporting-lisbon.png", [672]],
+    ["پورتو", "assets/logo/other/porto.png", [653]],
+    ["آژاکس", "assets/logo/other/ajax.png", [664]]
+];
+
+
+// --- کد کشورها برای پرچم (همان سبک پرچم‌های پروژه: flagcdn.com) ---
+const COUNTRY_CODES = {"afghanistan":"af","albania":"al","algeria":"dz","andorra":"ad","angola":"ao","antiguaandbarbuda":"ag","argentina":"ar","armenia":"am","aruba":"aw","australia":"au","austria":"at","azerbaijan":"az","bahamas":"bs","bahrain":"bh","bangladesh":"bd","barbados":"bb","belarus":"by","belgium":"be","belize":"bz","benin":"bj","bermuda":"bm","bhutan":"bt","bolivia":"bo","bosniaandherzegovina":"ba","bosnia":"ba","botswana":"bw","brazil":"br","brunei":"bn","bulgaria":"bg","burkinafaso":"bf","burundi":"bi","cambodia":"kh","cameroon":"cm","canada":"ca","capeverde":"cv","caboverde":"cv","centralafricanrepublic":"cf","chad":"td","chile":"cl","china":"cn","chinapr":"cn","chinesetaipei":"tw","taiwan":"tw","colombia":"co","comoros":"km","congo":"cg","congodr":"cd","drcongo":"cd","democraticrepublicofcongo":"cd","costarica":"cr","croatia":"hr","cuba":"cu","curacao":"cw","cyprus":"cy","czechrepublic":"cz","czechia":"cz","denmark":"dk","djibouti":"dj","dominica":"dm","dominicanrepublic":"do","ecuador":"ec","egypt":"eg","elsalvador":"sv","england":"gb-eng","equatorialguinea":"gq","eritrea":"er","estonia":"ee","eswatini":"sz","ethiopia":"et","faroeislands":"fo","fiji":"fj","finland":"fi","france":"fr","gabon":"ga","gambia":"gm","georgia":"ge","germany":"de","ghana":"gh","gibraltar":"gi","greece":"gr","grenada":"gd","guatemala":"gt","guinea":"gn","guineabissau":"gw","guyana":"gy","haiti":"ht","honduras":"hn","hongkong":"hk","hungary":"hu","iceland":"is","india":"in","indonesia":"id","iran":"ir","iraq":"iq","ireland":"ie","republicofireland":"ie","israel":"il","italy":"it","ivorycoast":"ci","cotedivoire":"ci","jamaica":"jm","japan":"jp","jordan":"jo","kazakhstan":"kz","kenya":"ke","kosovo":"xk","kuwait":"kw","kyrgyzstan":"kg","laos":"la","latvia":"lv","lebanon":"lb","lesotho":"ls","liberia":"lr","libya":"ly","liechtenstein":"li","lithuania":"lt","luxembourg":"lu","macau":"mo","madagascar":"mg","malawi":"mw","malaysia":"my","maldives":"mv","mali":"ml","malta":"mt","mauritania":"mr","mauritius":"mu","mexico":"mx","moldova":"md","mongolia":"mn","montenegro":"me","morocco":"ma","mozambique":"mz","myanmar":"mm","namibia":"na","nepal":"np","netherlands":"nl","holland":"nl","newcaledonia":"nc","newzealand":"nz","nicaragua":"ni","niger":"ne","nigeria":"ng","northkorea":"kp","koreadpr":"kp","northmacedonia":"mk","macedonia":"mk","northernireland":"gb-nir","norway":"no","oman":"om","pakistan":"pk","palestine":"ps","panama":"pa","papuanewguinea":"pg","paraguay":"py","peru":"pe","philippines":"ph","poland":"pl","portugal":"pt","puertorico":"pr","qatar":"qa","romania":"ro","russia":"ru","rwanda":"rw","saintkittsandnevis":"kn","saintlucia":"lc","saintvincentandthegrenadines":"vc","samoa":"ws","sanmarino":"sm","saotomeandprincipe":"st","saudiarabia":"sa","scotland":"gb-sct","senegal":"sn","serbia":"rs","seychelles":"sc","sierraleone":"sl","singapore":"sg","slovakia":"sk","slovenia":"si","solomonislands":"sb","somalia":"so","southafrica":"za","southkorea":"kr","korearepublic":"kr","korea":"kr","southsudan":"ss","spain":"es","srilanka":"lk","sudan":"sd","suriname":"sr","sweden":"se","switzerland":"ch","syria":"sy","tahiti":"pf","tajikistan":"tj","tanzania":"tz","thailand":"th","timorleste":"tl","togo":"tg","tonga":"to","trinidadandtobago":"tt","tunisia":"tn","turkey":"tr","turkiye":"tr","turkmenistan":"tm","uganda":"ug","ukraine":"ua","unitedarabemirates":"ae","uae":"ae","unitedstates":"us","usa":"us","uruguay":"uy","uzbekistan":"uz","vanuatu":"vu","venezuela":"ve","vietnam":"vn","wales":"gb-wls","yemen":"ye","zambia":"zm","zimbabwe":"zw"};
+
+// نام انگلیسی تیم ملی (با حذف پسوند رده سنی و زنان) → کد کشور
+function countryCodeOf(nameEn) {
+    const base = String(nameEn || '')
+        .replace(/\b(u|under)[\s-]?\d{2}\b/ig, '')
+        .replace(/\b(women|woman|w|olympic|b)\b/ig, '');
+    return COUNTRY_CODES[normEn(base)] || '';
+}
+
+function flagUrlOf(code) {
+    return code ? `https://flagcdn.com/${code}.svg` : '';
+}
+
+// کد کشور از آدرس پرچم‌هایی که در matches.json استفاده شده (https://flagcdn.com/jp.svg)
+function countryCodeFromFlagUrl(u) {
+    const mm = /flagcdn\.com\/(?:w\d+\/|h\d+\/)?([a-z]{2}(?:-[a-z]{3})?)\.(?:svg|png|webp)/i.exec(String(u || ''));
+    return mm ? mm[1].toLowerCase() : '';
+}
+
+// آیا این مسابقه، مسابقه‌ی تیم‌های ملی است؟ (همه‌ی رقابت‌های ملی، از جمله رده‌های سنی و دوستانه)
+function isNationalEntry(entry) {
+    const fa = String(entry.league || '');
+    const en = String(entry.leagueEn || '');
+    if (/باشگاه/.test(fa) || /\bclub/i.test(en)) return false;
+    if (/ملی|ملت|جام جهانی|انتخابی|یورو|کوپا آمریکا|گلد ?کاپ|المپیک|جام عرب|جام خلیج|بازی‌های آسیایی|زیر ?[0-9۰-۹]{2}/.test(fa)) return true;
+    if (/international|national|nations|world ?cup|qualif|\beuro\b|european championship|asian cup|africa(n)? cup|afcon|copa america|gold cup|olympic|arab cup|gulf cup|asian games|\bu-?\d{2}\b/i.test(en)) return true;
+    // اگر هر دو تیم کشور باشند (مثلاً رقابتی که نامش شناخته نشده)
+    const r = entry.raw;
+    return !!(countryCodeOf(r.home_team && r.home_team.name_en) && countryCodeOf(r.away_team && r.away_team.name_en));
+}
+
+// --- زنجیره‌ی جایگزین لوگو: اگر لوگو لود نشد، گزینه‌ی بعدی؛ در آخر لوگوی پیش‌فرض سایت ---
+function uniqLogos(list) {
+    const out = [];
+    (list || []).forEach(u => { if (u && !isDefaultLogoImage(u) && !out.includes(u)) out.push(u); });
+    return out;
+}
+
+function logoAltsAttr(alts) {
+    const list = uniqLogos(alts);
+    return list.length ? ` data-alts="${list.map(escHTML).join('|')}"` : '';
+}
+
+function handleLogoError(img) {
+    if (!img) return;
+    const list = (img.dataset.alts || '').split('|').filter(Boolean);
+    let next = list.shift();
+    img.dataset.alts = list.join('|');
+    if (!next) {
+        if (img.dataset.fbDone) { img.onerror = null; img.style.visibility = 'hidden'; return; }
+        img.dataset.fbDone = '1';
+        next = getDefaultLogo();
+    }
+    img.src = next;
+    // پس‌زمینه‌ی بلور هم با همان لوگو هماهنگ شود
+    const wrap = img.parentElement;
+    const back = wrap && wrap.querySelector('.flag-backdrop, .cd-flag-backdrop');
+    if (back) back.style.backgroundImage = `url('${next}')`;
+}
+window.handleLogoError = handleLogoError;
+const LOGO_ONERROR = 'handleLogoError(this)';
+
+let manualMatches = [];
+const fbMatches = new Map();   // match_id → { raw, tab, league }
+let fbLoadedOnce = false;
+
+function normFa(s) {
+    return String(s || '')
+        .replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/ة/g, 'ه').replace(/[أإآ]/g, 'ا')
+        .replace(/[\s\u200c\u200f\u200e\-_.]/g, '');
+}
+
+function normEn(s) {
+    return String(s || '').toLowerCase()
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]/g, '');
+}
+
+function escHTML(s) {
+    return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function safeImageUrl(u) {
+    return (typeof u === 'string' && /^https:\/\/[^\s"'()<>\\]+$/.test(u)) ? u : '';
+}
+
+// جدول‌های جستجوی تیم‌های پشتیبانی‌شده
+const SUP_BY_ID = new Map();
+const SUP_BY_FA = new Map();
+const SUP_BY_EN = new Map();
+SUPPORTED_TEAMS.forEach((row, idx) => {
+    const team = { idx, name: row[0], logo: row[1] };
+    (row[2] || []).forEach(id => SUP_BY_ID.set(Number(id), team));
+    SUP_BY_FA.set(normFa(row[0]), team);
+    // فقط برای تیم‌هایی که شناسه ندارند، تطبیق با نام هم انجام می‌شود (برای جلوگیری از اشتباه)
+    if (!row[2] || !row[2].length) {
+        (row[3] || []).forEach(en => SUP_BY_EN.set(normEn(en), team));
+    }
+});
+const SUP_NOID_FA = new Map();
+SUPPORTED_TEAMS.forEach((row, idx) => {
+    if (!row[2] || !row[2].length) SUP_NOID_FA.set(normFa(row[0]), SUP_BY_FA.get(normFa(row[0])));
+});
+
+function resolveFbTeam(t) {
+    if (!t) return null;
+    const byId = SUP_BY_ID.get(Number(t.team_id));
+    if (byId) return byId;
+    return SUP_NOID_FA.get(normFa(t.name_fa)) || SUP_BY_EN.get(normEn(t.name_en)) || null;
+}
+
+function teamKeyFromName(name, image) {
+    const t = SUP_BY_FA.get(normFa(name));
+    if (t) return 'S' + t.idx;
+    const cc = countryCodeFromFlagUrl(image);
+    if (cc) return 'C' + cc;
+    return 'N' + normFa(name);
+}
+
+function fbTeamKey(t, national) {
+    if (national) {
+        const cc = countryCodeOf(t && t.name_en);
+        if (cc) return 'C' + cc;
+        return 'N' + normFa(String(t && t.name_fa || '').replace(/\(.*?\)/g, ''));
+    }
+    const s = resolveFbTeam(t);
+    return s ? 'S' + s.idx : 'N' + normFa(t && t.name_fa);
+}
+
+function tabIdOf(d) {
+    return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
+}
+
+function fbRangeTabs() {
+    const base = new Date();
+    base.setHours(12, 0, 0, 0);
+    const tabs = [];
+    for (let i = -FB_RANGE_BEFORE; i <= FB_RANGE_AFTER; i++) {
+        const d = new Date(base);
+        d.setDate(base.getDate() + i);
+        tabs.push(tabIdOf(d));
+    }
+    return tabs;
+}
+
+async function fbFetchTab(tabId) {
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), FB_FETCH_TIMEOUT_MS) : null;
+    try {
+        const res = await fetch(FB_API + tabId, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const json = await res.json();
+        if (!json || !json.success || !json.data || !Array.isArray(json.data.competition_matches)) {
+            throw new Error('bad payload');
+        }
+        const list = [];
+        json.data.competition_matches.forEach(comp => {
+            (comp.matches || []).forEach(m => {
+                if (!m || !m.match_id || !m.home_team || !m.away_team || !m.timestamp) return;
+                const league = (comp.name_fa || (m.competition && m.competition.name_fa) || '').trim();
+                const leagueEn = (comp.name_en || '').trim();
+                list.push({ raw: m, league, leagueEn });
+            });
+        });
+        // جایگزینی داده‌های قبلی همین روز
+        for (const [id, v] of fbMatches) {
+            if (v.tab === tabId) fbMatches.delete(id);
+        }
+        list.forEach(x => fbMatches.set(x.raw.match_id, { raw: x.raw, tab: tabId, league: x.league, leagueEn: x.leagueEn }));
+        return true;
+    } finally {
+        if (timer) clearTimeout(timer);
+    }
+}
+
+async function fbFetchTabs(tabs) {
+    const results = await Promise.allSettled(tabs.map(fbFetchTab));
+    const okCount = results.filter(r => r.status === 'fulfilled').length;
+    results.forEach((r, i) => {
+        if (r.status === 'rejected') console.warn('footballi tab failed:', tabs[i], r.reason);
+    });
+    if (okCount > 0) fbLoadedOnce = true;
+    return okCount;
+}
+
+function fbScore(n) {
+    const v = Number(n);
+    return Number.isFinite(v) && v >= 0 ? v : null;
+}
+
+function fbInvolvesSupported(raw) {
+    return !!(resolveFbTeam(raw.home_team) || resolveFbTeam(raw.away_team));
+}
+
+// داده‌ی نتیجه از فوتبالی (در صورت swap، جای امتیازها عوض می‌شود)
+function buildFbInfo(raw, swapped) {
+    const h = fbScore(raw.home_team_score), a = fbScore(raw.away_team_score);
+    const hp = fbScore(raw.home_team_pen), ap = fbScore(raw.away_team_pen);
+    return {
+        id: raw.match_id,
+        started: raw.match_started === true,
+        ended: raw.match_ended === true,
+        status: String(raw.status || ''),
+        s1: swapped ? a : h,
+        s2: swapped ? h : a,
+        p1: swapped ? ap : hp,
+        p2: swapped ? hp : ap
+    };
+}
+
+// ترتیب لوگو: لوگوی خود پروژه (اگر داریم) → لوگوی فوتبالی → لوگوی پیش‌فرض سایت
+function sideFromFb(team, national) {
+    const fbLogo = safeImageUrl(team.logo);
+    if (national) {
+        const flag = flagUrlOf(countryCodeOf(team.name_en));
+        const list = uniqLogos([flag, fbLogo]);
+        return { name: escHTML(team.name_fa || team.name_en || '—'), image: list[0] || 'assets/logo/no-image.png', alts: list.slice(1) };
+    }
+    const sup = resolveFbTeam(team);
+    if (sup) return { name: sup.name, image: sup.logo, alts: uniqLogos([fbLogo]) };
+    return { name: escHTML(team.name_fa || team.name_en || '—'), image: fbLogo || 'assets/logo/no-image.png', alts: [] };
+}
+
+function autoMatchFromFb(entry) {
+    const raw = entry.raw;
+    const d = new Date(raw.timestamp * 1000);
+    const national = isNationalEntry(entry);
+    const s1 = sideFromFb(raw.home_team, national);
+    const s2 = sideFromFb(raw.away_team, national);
+    return {
+        date: getDateString(d),
+        time: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
+        team1: s1.name,
+        team1Image: s1.image,
+        team1Alts: s1.alts,
+        team2: s2.name,
+        team2Image: s2.image,
+        team2Alts: s2.alts,
+        league: escHTML(entry.league || 'سایر مسابقات'),
+        isClub: !national,
+        auto: true,
+        fb: buildFbInfo(raw, false)
+    };
+}
+
+// ادغام برنامه‌ی دستی (matches.json) با برنامه‌ی خودکار فوتبالی
+function rebuildAllMatches() {
+    const used = new Set();
+    const candidates = [];
+    for (const [, entry] of fbMatches) {
+        if (entry.national === undefined) entry.national = isNationalEntry(entry);
+        candidates.push(entry);
+    }
+
+    const merged = manualMatches.map(mm => {
+        const m = Object.assign({}, mm);
+        delete m.fb;
+        const k1 = teamKeyFromName(m.team1, m.team1Image);
+        const k2 = teamKeyFromName(m.team2, m.team2Image);
+        const strong = k => k[0] === 'S' || k[0] === 'C';
+        const mTime = getMatchDateTime(m).getTime();
+        if (isNaN(mTime)) return m;
+
+        let best = null, bestDiff = Infinity, bestSwap = false;
+        candidates.forEach(entry => {
+            const raw = entry.raw;
+            if (used.has(raw.match_id)) return;
+            const nat = entry.national;
+            const hk = fbTeamKey(raw.home_team, nat);
+            const ak = fbTeamKey(raw.away_team, nat);
+            const diff = Math.abs(raw.timestamp * 1000 - mTime);
+            let ok = false, swap = false;
+            if (k1 === hk && k2 === ak) { ok = diff <= 36 * 3600 * 1000; }
+            else if (k1 === ak && k2 === hk) { ok = diff <= 36 * 3600 * 1000; swap = true; }
+            else if (diff <= 3 * 3600 * 1000) {
+                if (strong(k1) && k1 === hk) ok = true;
+                else if (strong(k2) && k2 === ak) ok = true;
+                else if (strong(k1) && k1 === ak) { ok = true; swap = true; }
+                else if (strong(k2) && k2 === hk) { ok = true; swap = true; }
+            }
+            if (ok && diff < bestDiff) { best = entry; bestDiff = diff; bestSwap = swap; }
+        });
+
+        if (best) {
+            used.add(best.raw.match_id);
+            m.fb = buildFbInfo(best.raw, bestSwap);
+            // لوگوی خود سایت اول؛ اگر لود نشد لوگوی فوتبالی؛ در آخر لوگوی پیش‌فرض
+            const t1 = bestSwap ? best.raw.away_team : best.raw.home_team;
+            const t2 = bestSwap ? best.raw.home_team : best.raw.away_team;
+            if (!m.team1Image) m.team1Image = 'assets/logo/no-image.png';
+            if (!m.team2Image) m.team2Image = 'assets/logo/no-image.png';
+            if (!isDefaultLogoImage(m.team1Image)) m.team1Alts = uniqLogos([safeImageUrl(t1.logo)]);
+            if (!isDefaultLogoImage(m.team2Image)) m.team2Alts = uniqLogos([safeImageUrl(t2.logo)]);
+        }
+        return m;
+    });
+
+    // بازی‌های خودکار: هر بازی‌ای که حداقل یک تیم پشتیبانی‌شده دارد
+    const minDay = new Date(); minDay.setHours(0, 0, 0, 0); minDay.setDate(minDay.getDate() - FB_RANGE_BEFORE);
+    const maxDay = new Date(); maxDay.setHours(0, 0, 0, 0); maxDay.setDate(maxDay.getDate() + FB_RANGE_AFTER);
+    const minStr = getDateString(minDay), maxStr = getDateString(maxDay);
+
+    candidates.forEach(entry => {
+        if (used.has(entry.raw.match_id)) return;
+        // همه‌ی بازی‌های ملی + هر بازی باشگاهی که حداقل یک تیم پشتیبانی‌شده دارد
+        if (!entry.national && !fbInvolvesSupported(entry.raw)) return;
+        // بازی‌هایی که هنوز تیم‌هایشان مشخص نیست (نامشخص/TBC) نمایش داده نشوند
+        if (/^tbc$|^tba$/i.test(String(entry.raw.home_team.name_en || '').trim()) && /^tbc$|^tba$/i.test(String(entry.raw.away_team.name_en || '').trim())) return;
+        const am = autoMatchFromFb(entry);
+        if (am.date < minStr || am.date > maxStr) return;
+        used.add(entry.raw.match_id);
+        merged.push(am);
+    });
+
+    merged.sort((a, b) => (getMatchDateTime(a) - getMatchDateTime(b)) || String(a.team1).localeCompare(String(b.team1)));
+    allMatches = merged;
+}
+
+// وضعیت مسابقه: upcoming | live | finished | postponed
+// شروع بازی: با ساعت خود سایت — پایان بازی: از فوتبالی
+function getMatchState(m, nowMs) {
+    const now = nowMs || Date.now();
+    const start = getMatchDateTime(m).getTime();
+    const fb = m.fb;
+    const st = fb ? fb.status : '';
+    const isPostponed = fb && !fb.started && !fb.ended && /تعویق|لغو|کنسل/.test(st);
+
+    if (isPostponed) return 'postponed';
+    if (m.live === true && !(fb && fb.ended)) return 'live';
+    if (isNaN(start) || now < start) return 'upcoming';
+    if (fb) {
+        if (fb.ended) return 'finished';
+        if (now - start > LIVE_MAX_MS) return 'finished';
+        return 'live';
+    }
+    return (now - start) < LIVE_FALLBACK_MS ? 'live' : 'finished';
+}
+
+function hasScore(m) {
+    return !!(m.fb && (m.fb.s1 !== null || m.fb.s2 !== null || m.fb.started));
+}
+
+// نمایش نتیجه — در RTL عدد اول کنار تیم اول (سمت راست) قرار می‌گیرد
+function scoreHTML(m, cls) {
+    const s1 = m.fb && m.fb.s1 !== null ? m.fb.s1 : 0;
+    const s2 = m.fb && m.fb.s2 !== null ? m.fb.s2 : 0;
+    let pen = '';
+    if (m.fb && m.fb.p1 !== null && m.fb.p2 !== null) {
+        pen = `<span class="fb-pen">پنالتی <span class="fb-pen-nums"><b>${FA(m.fb.p1)}</b><i>-</i><b>${FA(m.fb.p2)}</b></span></span>`;
+    }
+    return `<span class="fb-score ${cls || ''}"><span class="fb-score-nums"><b>${FA(s1)}</b><i>-</i><b>${FA(s2)}</b></span>${pen}</span>`;
+}
+
+let fbLiveBusy = false;
+async function fbRefreshLive() {
+    if (fbLiveBusy || document.hidden) return;
+    const now = Date.now();
+    const tabs = new Set();
+    for (const [, e] of fbMatches) {
+        const t = e.raw.timestamp * 1000;
+        if (e.raw.match_ended) continue;
+        if (t - now > 5 * 60 * 1000) continue;
+        if (now - t > LIVE_MAX_MS) continue;
+        if (!fbInvolvesSupported(e.raw) && !allMatches.some(m => m.fb && m.fb.id === e.raw.match_id)) continue;
+        tabs.add(e.tab);
+    }
+    if (!tabs.size) return;
+    fbLiveBusy = true;
+    try {
+        const ok = await fbFetchTabs([...tabs]);
+        if (ok) onMatchDataUpdated();
+    } finally {
+        fbLiveBusy = false;
+    }
+}
+
+let fbFullBusy = false;
+async function fbRefreshAll() {
+    if (fbFullBusy) return 0;
+    fbFullBusy = true;
+    try {
+        const ok = await fbFetchTabs(fbRangeTabs());
+        if (ok) onMatchDataUpdated();
+        return ok;
+    } finally {
+        fbFullBusy = false;
+    }
+}
+
+function onMatchDataUpdated() {
+    rebuildAllMatches();
+    renderAllMatches();
+    initCountdown();
+    renderMatchday();
 }
 
 // --- ۲. بارگذاری و رندر کردن مسابقات ---
 async function loadMatches() {
     renderSkeletonLoaders();
 
-    try {
-        const response = await fetch('matches.json');
-        allMatches = await response.json();
+    const manualP = fetch('matches.json', { cache: 'no-store' })
+        .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        .then(data => { manualMatches = Array.isArray(data) ? data : []; return true; })
+        .catch(err => { console.error('matches.json:', err); manualMatches = []; return false; });
 
-        await new Promise(resolve => setTimeout(resolve, 400));
+    const fbP = fbFetchTabs(fbRangeTabs()).catch(err => { console.error('footballi:', err); return 0; });
 
-        renderAllMatches();
-        initCountdown();
-        renderMatchday();
+    const [manualOk, fbOk] = await Promise.all([manualP, fbP]);
+    await new Promise(resolve => setTimeout(resolve, 400));
 
-        setInterval(() => {
-            renderAllMatches();
-            initCountdown();
-        }, 10000);
-
-    } catch (error) {
+    if (!manualOk && !fbOk) {
         matchListContainer.innerHTML = `
             <div class="empty-state">
                 <p class="empty-state-text">خطا در بارگذاری فایل مسابقات!</p>
                 <img class="empty-state-icon" src="assets/no-match-logo.webp" alt="خطا در بارگذاری">
             </div>
         `;
-        console.error(error);
+        allMatches = [];
+        renderMatchday();
+    } else {
+        rebuildAllMatches();
+        renderAllMatches();
+        initCountdown();
         renderMatchday();
     }
+
+    let lastDayStr = getDateString(new Date());
+    // هر ۱۰ ثانیه: به‌روزرسانی وضعیت‌ها (شروع بازی با ساعت سایت)
+    setInterval(() => {
+        const today = getDateString(new Date());
+        if (today !== lastDayStr) {
+            lastDayStr = today;
+            onNewDay();
+            return;
+        }
+        if (!manualOk && !fbLoadedOnce) return;
+        rebuildAllMatches();
+        renderAllMatches();
+        initCountdown();
+        renderMatchday();
+    }, 10000);
+
+    // نتایج زنده از فوتبالی
+    setInterval(fbRefreshLive, FB_LIVE_POLL_MS);
+    setInterval(fbRefreshAll, FB_FULL_POLL_MS);
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) fbRefreshLive();
+    });
+    window.addEventListener('online', () => fbRefreshAll());
+}
+
+// تغییر روز (نیمه‌شب): نوار تاریخ و داده‌ها تازه می‌شوند
+function onNewDay() {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    mdStripDates = [];
+    for (let i = -2; i <= 3; i++) {
+        const d = new Date(today);
+        d.setDate(today.getDate() + i);
+        mdStripDates.push(d);
+    }
+    if (!mdStripDates.some(d => toDateStr(d) === mdSelectedDateStr)) {
+        mdSelectedDate = today;
+        mdSelectedDateStr = toDateStr(today);
+    }
+    buildDateStrip();
+    rebuildAllMatches();
+    renderAllMatches();
+    initCountdown();
+    renderMatchday(true);
+    fbRefreshAll();
 }
 
 function renderSkeletonLoaders() {
@@ -238,15 +941,31 @@ function renderSkeletonLoaders() {
     }
 }
 
-function renderAllMatches() {
+let homeLastSignature = '';
+function renderAllMatches(force) {
+    // فقط وقتی چیزی واقعاً تغییر کرده دوباره رسم شود (لوگوها هر ۱۰ ثانیه دوباره بارگذاری نشوند و چشمک نزنند)
+    {
+        const nowMs0 = Date.now();
+        const sig = getDefaultLogo() + '|' + getDateString(new Date()) + '|' + (allMatches || []).map(m => {
+            const f = m.fb || {};
+            return [getMatchId(m), getMatchState(m, nowMs0), f.s1, f.s2, f.p1, f.p2, m.team1Image, m.team2Image, m.date, m.time].join('~');
+        }).join('#');
+        if (!force && sig === homeLastSignature && matchListContainer.childElementCount > 0) return;
+        homeLastSignature = sig;
+    }
     matchListContainer.innerHTML = '';
     const now = new Date();
     const defaultLogo = getDefaultLogo();
 
+    const nowMs = now.getTime();
+    const todayStr = getDateString(now);
     const filteredMatches = allMatches.filter(match => {
-        const matchTime = getMatchDateTime(match);
-        const timeDiff = now - matchTime;
-        return timeDiff < 130 * 60 * 1000;
+        const start = getMatchDateTime(match).getTime();
+        if (isNaN(start)) return false;
+        const state = getMatchState(match, nowMs);
+        if (state === 'upcoming' || state === 'live') return true;
+        // بازی تمام‌شده حذف نمی‌شود: تا پایان روز خودش (و بازی‌های دیروقت تا ۱۲ ساعت بعد) با نتیجه می‌ماند
+        return match.date >= todayStr || (nowMs - start) < HOME_KEEP_FINISHED_MS;
     });
 
     if (filteredMatches.length === 0) {
@@ -279,12 +998,21 @@ function renderAllMatches() {
             div.className = 'match-item';
             div.dataset.matchId = matchId;
 
-            const matchTime = getMatchDateTime(match);
-            const isLive = now >= matchTime && (now - matchTime) < 130 * 60 * 1000;
-
-            const centerContent = isLive
-                ? `<span class="live-status"><i class="fas fa-circle" style="font-size: 7px;"></i> درحال پخش</span>`
-                : `<span class="match-time">${match.time}</span>`;
+            const state = getMatchState(match, nowMs);
+            let centerContent;
+            if (state === 'live') {
+                centerContent = `<span class="live-status live-with-score">${scoreHTML(match, 'is-live')}</span>`;
+                div.classList.add('is-live');
+            } else if (state === 'finished') {
+                centerContent = hasScore(match)
+                    ? `<span class="match-time match-result">${scoreHTML(match, 'is-final')}</span>`
+                    : `<span class="match-time match-finished-text">پایان</span>`;
+                div.classList.add('is-finished');
+            } else if (state === 'postponed') {
+                centerContent = `<span class="match-time match-postponed">${escHTML(match.fb.status)}</span>`;
+            } else {
+                centerContent = `<span class="match-time">${match.time}</span>`;
+            }
 
             const isClubClass = match.isClub ? 'is-club' : '';
 
@@ -297,21 +1025,19 @@ function renderAllMatches() {
                     <span class="team-name">${match.team1}</span>
                     <div class="flag-wrapper ${isClubClass}">
                         <div class="flag-backdrop" style="background-image: url('${team1Logo}');" onerror="this.style.display='none'"></div>
-                        <img class="flag-front" src="${team1Logo}" alt="${match.team1}"
-                             onerror="if(!this.dataset.fb){this.dataset.fb='1'; this.src='${defaultLogo}';} else {this.style.visibility='hidden';}">
+                        <img class="flag-front" src="${team1Logo}" alt="${match.team1}"${logoAltsAttr(match.team1Alts)} onerror="${LOGO_ONERROR}">
                     </div>
                 </div>
 
                 <div class="match-center">
-                    ${centerContent}
+                    ${centerContent}${state === 'live' ? LIVE_BADGE_HTML : ''}
                     <span class="match-league">${match.league}</span>
                 </div>
 
                 <div class="team-side" style="justify-content: flex-start;">
                     <div class="flag-wrapper ${isClubClass}">
                         <div class="flag-backdrop" style="background-image: url('${team2Logo}');" onerror="this.style.display='none'"></div>
-                        <img class="flag-front" src="${team2Logo}" alt="${match.team2}"
-                             onerror="if(!this.dataset.fb){this.dataset.fb='1'; this.src='${defaultLogo}';} else {this.style.visibility='hidden';}">
+                        <img class="flag-front" src="${team2Logo}" alt="${match.team2}"${logoAltsAttr(match.team2Alts)} onerror="${LOGO_ONERROR}">
                     </div>
                     <span class="team-name">${match.team2}</span>
                 </div>
@@ -387,22 +1113,24 @@ function initCountdown() {
     const img1 = document.getElementById('cd-flag1');
     const blur1 = document.getElementById('cd-flag1-blur');
     const team1Logo = getTeamLogo(targetMatch.team1Image);
-    img1.src = team1Logo;
+    img1.dataset.alts = uniqLogos(targetMatch.team1Alts).join('|');
+    delete img1.dataset.fbDone;
+    img1.style.visibility = '';
+    img1.onerror = () => handleLogoError(img1);
+    if (img1.getAttribute('src') !== team1Logo) img1.src = team1Logo;
     img1.alt = targetMatch.team1;
     blur1.style.backgroundImage = `url('${team1Logo}')`;
-    img1.onerror = () => {
-        img1.src = defaultLogo;
-    };
 
     const img2 = document.getElementById('cd-flag2');
     const blur2 = document.getElementById('cd-flag2-blur');
     const team2Logo = getTeamLogo(targetMatch.team2Image);
-    img2.src = team2Logo;
+    img2.dataset.alts = uniqLogos(targetMatch.team2Alts).join('|');
+    delete img2.dataset.fbDone;
+    img2.style.visibility = '';
+    img2.onerror = () => handleLogoError(img2);
+    if (img2.getAttribute('src') !== team2Logo) img2.src = team2Logo;
     img2.alt = targetMatch.team2;
     blur2.style.backgroundImage = `url('${team2Logo}')`;
-    img2.onerror = () => {
-        img2.src = defaultLogo;
-    };
 
     countdownBanner.style.display = 'block';
 
@@ -470,7 +1198,6 @@ function handleCountdownClick() {
 let mdSelectedDate = null;
 let mdSelectedDateStr = '';
 let mdStripDates = [];
-let mdSwipeSet = false;
 
 function initMatchday() {
     const today = new Date();
@@ -499,43 +1226,21 @@ function initMatchday() {
         });
     }
 
-    setupMatchdaySwipe();
+    // جمع‌کردن / باز‌کردن گروه‌های لیگ
+    const tl = document.getElementById('md-timeline');
+    if (tl) {
+        tl.addEventListener('click', e => {
+            const head = e.target.closest('.md-league-head');
+            if (!head) return;
+            const group = head.closest('.md-league-group');
+            if (!group) return;
+            const collapsed = group.classList.toggle('is-collapsed');
+            head.setAttribute('aria-expanded', String(!collapsed));
+        });
+    }
 
     buildDateStrip();
     renderMatchday();
-}
-
-function setupMatchdaySwipe() {
-    if (mdSwipeSet) return;
-    const page = document.getElementById('page-matchday');
-    if (!page) return;
-    mdSwipeSet = true;
-
-    let startX = 0, startY = 0, active = false, startTarget = null;
-
-    page.addEventListener('touchstart', e => {
-        if (e.touches.length !== 1) return;
-        startTarget = e.target;
-        startX = e.touches[0].clientX;
-        startY = e.touches[0].clientY;
-        active = true;
-    }, { passive: true });
-
-    page.addEventListener('touchend', e => {
-        if (!active) return;
-        active = false;
-        if (!startTarget) return;
-        // کاروسل و نوار تاریخ نباید روز را عوض کنند
-        if (startTarget.closest('.md-dates, .match-card, .md-hero-carousel, .md-carousel-dots')) return;
-        const dx = e.changedTouches[0].clientX - startX;
-        const dy = e.changedTouches[0].clientY - startY;
-        if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
-            const delta = dx < 0 ? 1 : -1;
-            const nd = new Date(mdSelectedDate);
-            nd.setDate(mdSelectedDate.getDate() + delta);
-            selectMatchdayDate(nd);
-        }
-    }, { passive: true });
 }
 
 function buildDateStrip() {
@@ -599,16 +1304,31 @@ function selectMatchdayDate(d) {
         updateStripSelection();
     }
 
-    renderMatchday();
+    renderMatchday(true);
 }
 
-function renderMatchday() {
+let mdLastSignature = '';
+function renderMatchday(force) {
     const timeline = document.getElementById('md-timeline');
     const importantWrap = document.getElementById('md-important-wrap');
     const timelineTitle = document.getElementById('md-timeline-title');
     if (!timeline) return;
 
     const dayMatches = (allMatches || []).filter(m => m.date === mdSelectedDateStr);
+
+    // فقط وقتی چیزی تغییر کرده دوباره رسم شود (تا کاروسل و گروه‌های بسته‌شده به‌هم نریزند)
+    const nowMs = Date.now();
+    const signature = mdSelectedDateStr + '|' + getDefaultLogo() + '|' + dayMatches.map(m => {
+        const st = getMatchState(m, nowMs);
+        const f = m.fb || {};
+        return [getMatchId(m), st, f.s1, f.s2, f.p1, f.p2, m.team1Image, m.team2Image, m.league].join('~');
+    }).join('#');
+    if (!force && signature === mdLastSignature) return;
+    mdLastSignature = signature;
+
+    const collapsedLeagues = new Set(
+        [...timeline.querySelectorAll('.md-league-group.is-collapsed .md-league-name')].map(el => el.textContent)
+    );
 
     // بازی‌های مهم (countdown: true) — کاروسل بزرگ
     const important = dayMatches.filter(m => m.countdown === true || m.important === true)
@@ -662,43 +1382,74 @@ function renderMatchday() {
         return ta - tb;
     });
 
-    timeline.innerHTML = groups.map(g => `
-      <section class="md-league-group">
-        <header class="md-league-head">
+    timeline.innerHTML = groups.map(g => {
+      const collapsed = collapsedLeagues.has(g.league);
+      return `
+      <section class="md-league-group${collapsed ? ' is-collapsed' : ''}">
+        <button type="button" class="md-league-head" aria-expanded="${!collapsed}">
           <span class="md-league-name">${g.league}</span>
-        </header>
-        ${g.matches.map(m => buildMatchCardHTML(m, { isPast: isMatchPast(m), hideLeague: true })).join('')}
-      </section>`).join('');
+          <svg class="md-league-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="md-league-body">
+          <div class="md-league-matches">
+            ${g.matches.map(m => buildMatchCardHTML(m, { isPast: isMatchPast(m), hideLeague: true })).join('')}
+          </div>
+        </div>
+      </section>`;
+    }).join('');
+    applyLogoColors(timeline);
 }
+
+// فقط برای تیمی که رنگش معلوم نیست، آدرس لوگو را برای استخراج رنگ روی کارت می‌گذاریم
+function logoColorAttrs(m) {
+    const esc = v => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    let a = '';
+    if (!hasKnownTeamColor(m.team1, m.team1Image) && m.team1Image && !isDefaultLogoImage(m.team1Image)) a += ` data-logo1="${esc(m.team1Image)}"`;
+    if (!hasKnownTeamColor(m.team2, m.team2Image) && m.team2Image && !isDefaultLogoImage(m.team2Image)) a += ` data-logo2="${esc(m.team2Image)}"`;
+    return a;
+}
+
+// نشان «زنده» (دایره تپنده سبز + متن)
+const LIVE_BADGE_HTML = '<span class="live-badge" aria-label="زنده"><span class="live-badge-dot"></span><span class="live-badge-text">زنده</span></span>';
 
 // --- سازنده کارت مسابقه برای تایم‌لاین روز بازی ---
 function buildMatchCardHTML(m, opts = {}) {
-    const c1 = getTeamColor(m.team1);
-    const c2 = getTeamColor(m.team2);
-    const isLive = m.live === true;
-    const isPast = opts.isPast === true;
-    const cls = ['match-card', isPast ? 'is-past' : ''].filter(Boolean).join(' ');
+    const c1 = getTeamColor(m.team1, m.team1Image);
+    const c2 = getTeamColor(m.team2, m.team2Image);
+    const state = getMatchState(m);
+    const isLive = state === 'live';
+    const isPast = state === 'finished';
+    const cls = ['match-card', isPast ? 'is-past' : '', isLive ? 'is-live' : ''].filter(Boolean).join(' ');
 
-    const centerHTML = isLive
-        ? `<div class="match-main live"><span class="live-dot"></span>در جریان</div>`
-        : `<div class="match-main">${m.time || '—'}</div>`;
+    let centerHTML;
+    if (isLive) {
+        centerHTML = `<div class="match-main live">${scoreHTML(m, 'is-live')}</div>${LIVE_BADGE_HTML}`;
+    } else if (isPast) {
+        centerHTML = hasScore(m)
+            ? `<div class="match-main result">${scoreHTML(m, 'is-final')}</div><div class="match-sub-status">پایان</div>`
+            : `<div class="match-main finished">پایان‌یافته</div>`;
+    } else if (state === 'postponed') {
+        centerHTML = `<div class="match-main finished">${escHTML(m.fb.status)}</div>`;
+    } else {
+        centerHTML = `<div class="match-main">${m.time || '—'}</div>`;
+    }
 
     const logo1 = getTeamLogo(m.team1Image);
     const logo2 = getTeamLogo(m.team2Image);
     const fb = getDefaultLogo();
 
     return `
-      <article class="${cls}" style="--c1:${c1};--c2:${c2}" data-match-id="${getMatchId(m)}">
+      <article class="${cls}" style="--c1:${c1};--c2:${c2}" data-match-id="${getMatchId(m)}"${logoColorAttrs(m)}>
         <div class="team home">
           <span class="team-name">${m.team1}</span>
-          <img class="crest" src="${logo1}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${fb}'">
+          <img class="crest" src="${logo1}" alt="" loading="lazy"${logoAltsAttr(m.team1Alts)} onerror="${LOGO_ONERROR}">
         </div>
         <div class="match-center">
           ${centerHTML}
           ${opts.hideLeague ? '' : `<div class="match-league">${m.league || ''}</div>`}
         </div>
         <div class="team away">
-          <img class="crest" src="${logo2}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${fb}'">
+          <img class="crest" src="${logo2}" alt="" loading="lazy"${logoAltsAttr(m.team2Alts)} onerror="${LOGO_ONERROR}">
           <span class="team-name">${m.team2}</span>
         </div>
       </article>`;
@@ -706,54 +1457,55 @@ function buildMatchCardHTML(m, opts = {}) {
 
 // --- سازنده اسلاید بزرگ بازی مهم (کاروسل) ---
 function buildHeroSlideHTML(m) {
-    const isLive = m.live === true;
-    const isPast = isMatchPast(m);
+    const state = getMatchState(m);
+    const isLive = state === 'live';
+    const isPast = state === 'finished';
     const target = getMatchDateTime(m).getTime();
     const logo1 = getTeamLogo(m.team1Image);
     const logo2 = getTeamLogo(m.team2Image);
     const fb = getDefaultLogo();
     const onerr = `this.onerror=null;this.src='${fb}'`;
+    const c1 = getTeamColor(m.team1, m.team1Image);
+    const c2 = getTeamColor(m.team2, m.team2Image);
 
-    // ساعت در مرکز افقی کارت (وسط، بین دو تیم)
+    // مرکز کارت (جای قبلی VS) — وضعیت مسابقه با زبان بصری واحد: زنده / پایان‌یافته / ساعت
+    // پایین کارت — فقط شمارش معکوس عددی (بدون هیچ نوشته‌ای)
     let centerHTML = '';
-    if (isLive) {
-        centerHTML = `<div class="md-hero-live"><span class="live-dot"></span>در جریان</div>`;
-    } else {
-        centerHTML = `<div class="md-hero-time${isPast ? ' is-past' : ''}">${m.time || '—'}</div>`;
-    }
-
-    // شمارش معکوس در پایین کارت (فقط بازی‌های پیش‌رو)
     let bottomHTML = '';
-    if (!isLive && !isPast) {
+    if (isLive) {
+        centerHTML = `<div class="md-hero-live"><span class="live-dot"></span>${scoreHTML(m, 'is-live')}</div>`;
+    } else if (isPast) {
+        centerHTML = hasScore(m)
+            ? `<div class="md-hero-result">${scoreHTML(m, 'is-final')}</div><div class="md-hero-finished">پایان</div>`
+            : `<div class="md-hero-finished">پایان‌یافته</div>`;
+    } else if (state === 'postponed') {
+        centerHTML = `<div class="md-hero-finished">${escHTML(m.fb.status)}</div>`;
+    } else {
+        centerHTML = `<div class="md-hero-time">${m.time || '—'}</div>`;
         bottomHTML = `
-          <div class="md-hero-bottom">
-            <div class="md-hero-cd" data-target="${target}">
-              <div class="md-hc-seg"><b data-cd="d">--</b><small>روز</small></div>
-              <span class="md-hc-sep">:</span>
-              <div class="md-hc-seg"><b data-cd="h">--</b><small>ساعت</small></div>
-              <span class="md-hc-sep">:</span>
-              <div class="md-hc-seg"><b data-cd="m">--</b><small>دقیقه</small></div>
-              <span class="md-hc-sep">:</span>
-              <div class="md-hc-seg"><b data-cd="s">--</b><small>ثانیه</small></div>
+          <div class="md-hero-status">
+            <div class="md-hero-cd md-hero-cd-bar" data-target="${target}">
+              <span class="cd-digits" dir="ltr"><span class="cd-days"><b data-cd="d">--</b><i>:</i></span><b data-cd="h">--</b><i>:</i><b data-cd="m">--</b><i>:</i><b data-cd="s">--</b></span>
             </div>
           </div>`;
     }
 
-    // لوگو بدون پس‌زمینه دایره‌ای
-    const logo = (src, alt) =>
-        `<img class="md-hero-logo" src="${src}" alt="${alt}" loading="lazy" onerror="${onerr}">`;
+    // لوگو فقط با خط سفید ظریف دور شکل خودش
+    const logo = (src, alt, alts) =>
+        `<img class="md-hero-logo" src="${src}" alt="${alt}" loading="lazy"${logoAltsAttr(alts)} onerror="${LOGO_ONERROR}">`;
 
     return `
       <article class="md-hero-slide">
-        <div class="md-hero-card${isPast ? ' is-past' : ''}">
+        <div class="md-hero-card${isPast ? ' is-past' : ''}" style="--c1:${c1};--c2:${c2}"${logoColorAttrs(m)}>
+          <div class="md-hero-league">${m.league || 'بازی مهم'}</div>
           <div class="md-hero-main">
             <div class="md-hero-team">
-              ${logo(logo1, m.team1)}
+              ${logo(logo1, m.team1, m.team1Alts)}
               <span class="md-hero-team-name">${m.team1}</span>
             </div>
             <div class="md-hero-center">${centerHTML}</div>
             <div class="md-hero-team">
-              ${logo(logo2, m.team2)}
+              ${logo(logo2, m.team2, m.team2Alts)}
               <span class="md-hero-team-name">${m.team2}</span>
             </div>
           </div>
@@ -808,12 +1560,23 @@ const HeroCarousel = (function () {
         };
         carouselEl.addEventListener('pointerup', endDrag);
         carouselEl.addEventListener('pointercancel', endDrag);
+        carouselEl.addEventListener('lostpointercapture', endDrag);
+        window.addEventListener('blur', endDrag);
 
-        // توقف چرخش خودکار هنگام هاور یا فوکوس
-        carouselEl.addEventListener('mouseenter', () => { paused = true; });
-        carouselEl.addEventListener('mouseleave', () => { paused = false; });
-        carouselEl.addEventListener('focusin', () => { paused = true; });
-        carouselEl.addEventListener('focusout', () => { paused = false; });
+        // توقف چرخش خودکار فقط هنگام هاور واقعی موس (نه لمس گوشی که mouseleave ندارد)
+        carouselEl.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') paused = true; });
+        carouselEl.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') paused = false; });
+        // فوکوس فقط با کیبورد مکث می‌دهد؛ کلیک روی نقطه‌ها چرخش را قفل نمی‌کند
+        carouselEl.addEventListener('focusin', e => {
+            let kb = false;
+            try { kb = e.target.matches(':focus-visible'); } catch (err) {}
+            if (kb) paused = true;
+        });
+        carouselEl.addEventListener('focusout', () => { if (!carouselEl.matches(':hover')) paused = false; });
+        // برگشت به تب/صفحه: هر وضعیت گیرکرده پاک شود
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) { lastTs = 0; dragging = false; if (trackEl) trackEl.classList.remove('is-drag'); }
+        });
 
         // کیبورد (در RTL: چپ = بعدی)
         carouselEl.addEventListener('keydown', e => {
@@ -838,17 +1601,27 @@ const HeroCarousel = (function () {
 
     function loop(ts) {
         rafId = requestAnimationFrame(loop);
-        if (!trackEl || count <= 1) return;
-        const active = isViewActive() && !paused && !dragging;
-        if (!active) { lastTs = 0; return; }
-        if (!lastTs) { lastTs = ts; return; }
-        remaining -= (ts - lastTs);
-        lastTs = ts;
-        if (remaining <= 0) {
+        try {
+            if (!trackEl || !trackEl.isConnected) { trackEl = document.getElementById('md-hero-track'); dotsEl = document.getElementById('md-carousel-dots'); }
+            if (!trackEl || count <= 1) return;
+            // مکث هاور فقط وقتی موس واقعاً روی کاروسل است
+            if (paused && carouselEl && !carouselEl.matches(':hover') && !carouselEl.contains(document.activeElement)) paused = false;
+            const active = isViewActive() && !paused && !dragging;
+            if (!active) { lastTs = 0; return; }
+            if (!lastTs) { lastTs = ts; return; }
+            // فاصله‌های خیلی بزرگ (مثلاً بعد از قفل گوشی) پرش ناگهانی نسازند
+            remaining -= Math.min(ts - lastTs, 250);
+            lastTs = ts;
+            if (!(remaining > 0)) {
+                remaining = INTERVAL;
+                goTo(idx + 1);
+            }
+            updateFill();
+        } catch (err) {
+            console.warn('carousel tick error', err);
             remaining = INTERVAL;
-            goTo(idx + 1);
+            lastTs = 0;
         }
-        updateFill();
     }
 
     function applyTransform(animate) {
@@ -887,6 +1660,7 @@ const HeroCarousel = (function () {
 
     function goTo(i) {
         if (count <= 1) return;
+        if (!Number.isFinite(i)) i = 0;
         idx = ((i % count) + count) % count;
         remaining = INTERVAL;
         applyTransform(true);
@@ -896,12 +1670,17 @@ const HeroCarousel = (function () {
     function next() { goTo(idx + 1); }
     function prev() { goTo(idx - 1); }
 
+    let lastKeys = '';
     function build(matches) {
         ensureChrome();
         if (!trackEl || !dotsEl) return;
+        const keys = matches.map(getMatchId).join('|');
+        const keepIdx = keys === lastKeys ? idx : 0;
+        lastKeys = keys;
         count = matches.length;
 
         trackEl.innerHTML = matches.map(buildHeroSlideHTML).join('');
+        applyLogoColors(trackEl);
 
         if (count > 1) {
             dotsEl.style.display = 'flex';
@@ -913,8 +1692,8 @@ const HeroCarousel = (function () {
             dotsEl.innerHTML = '';
         }
 
-        idx = 0;
-        remaining = INTERVAL;
+        idx = keepIdx < count ? keepIdx : 0;
+        if (idx === 0) remaining = INTERVAL;
         applyTransform(false);
         updateDots();
         tickHeroCountdowns();
@@ -925,6 +1704,7 @@ const HeroCarousel = (function () {
         if (dotsEl) { dotsEl.innerHTML = ''; dotsEl.style.display = 'none'; }
         count = 0;
         idx = 0;
+        lastKeys = '';
     }
 
     return { build, destroy };
@@ -955,6 +1735,9 @@ function tickHeroCountdowns() {
         const h = Math.floor(s / 3600); s %= 3600;
         const m = Math.floor(s / 60);
         const sec = s % 60;
+        // بخش روز فقط وقتی لازم است نمایش داده می‌شود (فقط عدد، بدون حروف)
+        const daysBox = el.querySelector('.cd-days');
+        if (daysBox) daysBox.style.display = d > 0 ? '' : 'none';
         const set = (k, v) => {
             const b = el.querySelector(`[data-cd="${k}"]`);
             if (b) b.textContent = v;
@@ -966,71 +1749,73 @@ function tickHeroCountdowns() {
     });
 }
 
-// --- ۴. مدیریت تم ---
+// --- ۴. مدیریت تم (خودکار / روشن / تاریک) ---
 const themeToggleBtn = document.getElementById('theme-toggle');
 const themeIcon = document.querySelector('.theme-icon');
+const systemDarkMQ = window.matchMedia('(prefers-color-scheme: dark)');
 
-function syncThemeUI() {
-    const t = document.documentElement.getAttribute('data-theme') || 'dark';
-    document.querySelectorAll('[data-theme-pick]').forEach(b =>
-        b.setAttribute('aria-pressed', String(b.dataset.themePick === t)));
-    const meta = document.getElementById('theme-color-meta');
-    if (meta) meta.setAttribute('content', t === 'dark' ? '#1C1C1C' : '#F5F5F5');
+function getThemePref() {
+    const saved = localStorage.getItem('theme');
+    return (saved === 'auto' || saved === 'light' || saved === 'dark') ? saved : 'auto';
 }
 
-function applyTheme(theme) {
-    const html = document.documentElement;
-    html.setAttribute('data-theme', theme);
+function resolveTheme(pref) {
+    if (pref === 'auto') return systemDarkMQ.matches ? 'dark' : 'light';
+    return pref === 'light' ? 'light' : 'dark';
+}
 
-    const themeColorMeta = document.getElementById('theme-color-meta');
-    if (themeColorMeta) {
-        themeColorMeta.setAttribute('content', theme === 'dark' ? '#1C1C1C' : '#F5F5F5');
-    }
+function syncThemeUI(pref) {
+    document.querySelectorAll('[data-theme-pick]').forEach(b =>
+        b.setAttribute('aria-pressed', String(b.dataset.themePick === pref)));
+    const resolved = resolveTheme(pref);
+    const meta = document.getElementById('theme-color-meta');
+    if (meta) meta.setAttribute('content', resolved === 'dark' ? '#1C1C1C' : '#F5F5F5');
+}
 
-    if (theme === 'dark') {
+function applyTheme(pref) {
+    const resolved = resolveTheme(pref);
+    document.documentElement.setAttribute('data-theme', resolved);
+
+    if (resolved === 'dark') {
         themeIcon.className = 'fas fa-sun theme-icon';
     } else {
         themeIcon.className = 'fas fa-moon theme-icon';
     }
-    localStorage.setItem('theme', theme);
-    syncThemeUI();
+    localStorage.setItem('theme', pref);
+    syncThemeUI(pref);
 }
 
 function refreshAfterThemeChange() {
-    renderAllMatches();
+    renderAllMatches(true);
     initCountdown();
-    renderMatchday();
+    renderMatchday(true);
 }
 
 function loadTheme() {
-    const savedTheme = localStorage.getItem('theme');
-    const theme = savedTheme || 'dark';
-    document.documentElement.setAttribute('data-theme', theme);
+    applyTheme(getThemePref());
 
-    const themeColorMeta = document.getElementById('theme-color-meta');
-    if (themeColorMeta) {
-        themeColorMeta.setAttribute('content', theme === 'dark' ? '#1C1C1C' : '#F5F5F5');
-    }
-
-    if (theme === 'dark') {
-        themeIcon.className = 'fas fa-sun theme-icon';
-    } else {
-        themeIcon.className = 'fas fa-moon theme-icon';
-    }
+    // در حالت «خودکار»، تغییر تم دستگاه لحظه‌ای اعمال می‌شود
+    const onSystemChange = () => {
+        if (getThemePref() !== 'auto') return;
+        applyTheme('auto');
+        refreshAfterThemeChange();
+    };
+    if (systemDarkMQ.addEventListener) systemDarkMQ.addEventListener('change', onSystemChange);
+    else if (systemDarkMQ.addListener) systemDarkMQ.addListener(onSystemChange);
 }
 
-// انتخاب تم از صفحه تنظیمات
+// انتخاب تم از صفحه تنظیمات (خودکار / روشن / تاریک)
 function setThemeFromSettings(t) {
-    if (t !== 'dark' && t !== 'light') return;
+    if (t !== 'auto' && t !== 'dark' && t !== 'light') return;
     applyTheme(t);
     refreshAfterThemeChange();
 }
 
 // --- تغییر تم با انیمیشن نرم و ساده (چرخش ملایم آیکون) ---
+// دکمه‌ی هدر همیشه بین روشن و تاریکِ صریح جابه‌جا می‌شود (حالت خودکار را کنار می‌گذارد)
 function toggleThemeWithAnimation() {
-    const html = document.documentElement;
-    const currentTheme = html.getAttribute('data-theme');
-    const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+    const current = resolveTheme(getThemePref());
+    const newTheme = current === 'dark' ? 'light' : 'dark';
 
     // چرخش ملایم آیکون
     themeIcon.style.transition = 'transform 0.4s ease';
