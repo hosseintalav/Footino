@@ -52,7 +52,7 @@ function showTab(tab) {
     for (const k in pages) {
         if (pages[k]) pages[k].hidden = (k !== tab);
     }
-    window.scrollTo({ top: 0, behavior: 'auto' });
+    if (window.scrollY !== 0) window.scrollTo(0, 0);
 }
 
 // --- ۱. توابع مربوط به تاریخ و زمان ---
@@ -556,7 +556,18 @@ function teamKeyFromName(name, image) {
     return 'N' + normFa(name);
 }
 
+const _fbKeyCache = new WeakMap();
 function fbTeamKey(t, national) {
+    if (t && typeof t === 'object') {
+        let c = _fbKeyCache.get(t);
+        if (!c) { c = {}; _fbKeyCache.set(t, c); }
+        const k = national ? 'n' : 'c';
+        if (!(k in c)) c[k] = fbTeamKeyRaw(t, national);
+        return c[k];
+    }
+    return fbTeamKeyRaw(t, national);
+}
+function fbTeamKeyRaw(t, national) {
     if (national) {
         const cc = countryCodeOf(t && t.name_en);
         if (cc) return 'C' + cc;
@@ -959,14 +970,17 @@ function renderAllMatches(force) {
 
     const nowMs = now.getTime();
     const todayStr = getDateString(now);
-    const filteredMatches = allMatches.filter(match => {
+    // بازی تمام‌شده با نتیجه‌اش می‌ماند تا وقتی همه‌ی بازی‌های آن روز تمام شوند؛
+    // وقتی هیچ بازی آینده یا زنده‌ای در آن روز نماند، کل آن روز از خانه حذف می‌شود
+    const activeDays = new Set();
+    const validMatches = allMatches.filter(match => {
         const start = getMatchDateTime(match).getTime();
         if (isNaN(start)) return false;
         const state = getMatchState(match, nowMs);
-        if (state === 'upcoming' || state === 'live') return true;
-        // بازی تمام‌شده حذف نمی‌شود: تا پایان روز خودش (و بازی‌های دیروقت تا ۱۲ ساعت بعد) با نتیجه می‌ماند
-        return match.date >= todayStr || (nowMs - start) < HOME_KEEP_FINISHED_MS;
+        if (state === 'upcoming' || state === 'live') activeDays.add(match.date);
+        return true;
     });
+    const filteredMatches = validMatches.filter(match => activeDays.has(match.date));
 
     if (filteredMatches.length === 0) {
         matchListContainer.innerHTML = `
@@ -2000,6 +2014,7 @@ document.querySelectorAll('[data-theme-pick]').forEach(b => {
     const clampX = x => Math.max(PAD, Math.min(x, maxX()));
 
     nav.addEventListener('pointerdown', e => {
+        if (e.button !== 0 || !e.isPrimary) return;
         dragging = true;
         nav.setPointerCapture(e.pointerId);
         nav.classList.add('is-grab');
@@ -2018,11 +2033,17 @@ document.querySelectorAll('[data-theme-pick]').forEach(b => {
         select(i);
     }
     nav.addEventListener('pointerup', end);
-    nav.addEventListener('pointercancel', () => {
+    function cancelDrag() {
+        if (!dragging) return;
         dragging = false;
         nav.classList.remove('is-grab', 'is-drag');
         select(idx);
-    });
+    }
+    nav.addEventListener('pointercancel', cancelDrag);
+    // اگر کپچر اشاره‌گر از دست برود (اسکرول، اعلان، تغییر تب مرورگر) نوبار در حالت کشیدن گیر نکند
+    nav.addEventListener('lostpointercapture', () => { if (dragging) setTimeout(cancelDrag, 0); });
+    window.addEventListener('blur', cancelDrag);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) cancelDrag(); });
     items.forEach((b, i) => b.addEventListener('click', e => { if (e.detail === 0) select(i); }));
 
     new ResizeObserver(build).observe(nav);
@@ -2041,6 +2062,17 @@ document.addEventListener('DOMContentLoaded', () => {
     // نوبار → جابه‌جایی صفحات
     const lgNav = document.getElementById('lg-nav');
     if (lgNav) {
-        lgNav.addEventListener('lg-change', e => showTab(e.detail.tab));
+        let pendingTab = null;
+        lgNav.addEventListener('lg-change', e => {
+            // اول فریم حرکت نوبار رسم شود، بعد صفحه عوض شود تا انیمیشن گیر نکند
+            const first = pendingTab === null;
+            pendingTab = e.detail.tab;
+            if (!first) return;
+            // صفحه وقتی عوض شود که نوبار تقریباً به مقصد رسیده؛ کار سنگین رسم صفحه وسط حرکت نوبار نیفتد
+            setTimeout(() => {
+                const t = pendingTab; pendingTab = null;
+                showTab(t);
+            }, 200);
+        });
     }
 });
