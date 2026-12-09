@@ -325,5 +325,79 @@
     "team2Image": "assets/logo/no-image.png",
     "league": "لیگ قهرمانان اروپا",
     "isClub": true
+  },
+  {
+    "date": "2026-12-09",
+    "time": "21:15",
+    "team1": "رئال بتیس",
+    "team1Image": "assets/logo/laliga/real-betis.png",
+    "team2": "کومو",
+    "team2Image": "assets/logo/serie-a/como.png",
+    "league": "لیگ قهرمانان اروپا",
+    "isClub": true
+  },
+  {
+    "date": "2026-12-09",
+    "time": "23:15",
+    "team1": "رئال مادرید",
+    "team1Image": "assets/logo/laliga/real-madrid.png",
+    "team2": "آرسنال",
+    "team2Image": "assets/logo/premier-league/arsenal.png",
+    "league": "لیگ قهرمانان اروپا",
+    "isClub": true,
+    "countdown": true,
+    "notify": true
+  },
+  {
+    "date": "2026-12-09",
+    "time": "23:30",
+    "team1": "آیندهوون",
+    "team1Image": "assets/logo/no-image.png",
+    "team2": "اتلتیکو مادرید",
+    "team2Image": "assets/logo/laliga/atletico-madrid.png",
+    "league": "لیگ قهرمانان اروپا",
+    "isClub": true
+  },
+  {
+    "date": "2026-12-09",
+    "time": "23:30",
+    "team1": "اشتوتگارت",
+    "team1Image": "assets/logo/bundesliga/stuttgart.png",
+    "team2": "لیل",
+    "team2Image": "assets/logo/ligue-1/lille.png",
+    "league": "لیگ قهرمانان اروپا",
+    "isClub": true
+  },
+  {
+    "date": "2026-12-09",
+    "time": "23:30",
+    "team1": "پورتو",
+    "team1Image": "assets/logo/other/porto.png",
+    "team2": "لیورپول",
+    "team2Image": "assets/logo/premier-league/liverpool.png",
+    "league": "لیگ قهرمانان اروپا",
+    "isClub": true,
+    "countdown": true
+  },
+  {
+    "date": "2026-12-09",
+    "time": "23:30",
+    "team1": "دورتموند",
+    "team1Image": "assets/logo/bundesliga/dortmund.png",
+    "team2": "اینتر میلان",
+    "team2Image": "assets/logo/serie-a/inter.png",
+    "league": "لیگ قهرمانان اروپا",
+    "isClub": true,
+    "countdown": true
+  },
+  {
+    "date": "2026-12-09",
+    "time": "23:30",
+    "team1": "فنرباغچه",
+    "team1Image": "assets/logo/other/fenerbahce.png",
+    "team2": "لاسک لینز",
+    "team2Image": "assets/logo/no-image.png",
+    "league": "لیگ قهرمانان اروپا",
+    "isClub": true
   }
 ]
