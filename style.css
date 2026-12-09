@@ -2047,3 +2047,28 @@ body {
 .match-card .match-main.live .fb-score-nums,
 .match-card .match-main.live .fb-pen { color: var(--live-score); }
 .match-card .match-main.live + .live-badge { margin-top: 4px; }
+
+/* کارت‌های بیرون از صفحه رسم نشوند تا جابه‌جایی صفحات و نوبار روان بماند */
+.match-item {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 75px;
+}
+.match-card {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 72px;
+}
+
+/* صفحات مخفی رسم‌شده باقی بمانند تا جابه‌جایی بین آن‌ها فوری و بدون گیر باشد */
+.page[hidden] {
+    display: block !important;
+    content-visibility: hidden;
+    contain-intrinsic-size: 0 0;
+    height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    margin-top: 0;
+    margin-bottom: 0;
+    overflow: hidden;
+    animation: none;
+    pointer-events: none;
+}
