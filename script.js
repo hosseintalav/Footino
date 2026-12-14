@@ -205,45 +205,7 @@ function extractLogoColor(src) {
             }
             resolve(color);
         };
-        img.onload = () => {
-            try {
-                const S = 32;
-                const cv = document.createElement('canvas');
-                cv.width = S; cv.height = S;
-                const ctx = cv.getContext('2d', { willReadFrequently: true });
-                ctx.drawImage(img, 0, 0, S, S);
-                const px = ctx.getImageData(0, 0, S, S).data;
-                // دسته‌بندی رنگ‌ها؛ پیکسل‌های پررنگ‌تر وزن بیشتری دارند
-                const buckets = {};
-                let gr = 0, gg = 0, gb = 0, gn = 0;
-                for (let i = 0; i < px.length; i += 4) {
-                    const a = px[i + 3];
-                    if (a < 128) continue;
-                    const r = px[i], g = px[i + 1], b = px[i + 2];
-                    const max = Math.max(r, g, b), min = Math.min(r, g, b);
-                    const sat = max === 0 ? 0 : (max - min) / max;
-                    gr += r; gg += g; gb += b; gn++;
-                    if (sat < 0.28 || max < 40) continue;
-                    const key = (r >> 5) + ',' + (g >> 5) + ',' + (b >> 5);
-                    const w = 1 + sat * 2;
-                    const bk = buckets[key] || (buckets[key] = { r: 0, g: 0, b: 0, n: 0, w: 0 });
-                    bk.r += r; bk.g += g; bk.b += b; bk.n++; bk.w += w;
-                }
-                let best = null;
-                for (const k in buckets) if (!best || buckets[k].w > best.w) best = buckets[k];
-                const hex = (r, g, b) => '#' + [r, g, b].map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
-                if (best && best.n >= Math.max(6, gn * 0.04)) {
-                    done(hex(best.r / best.n, best.g / best.n, best.b / best.n));
-                } else if (gn > 0) {
-                    // لوگوی تقریباً بی‌رنگ (سفید/سیاه/خاکستری)
-                    done(hex(gr / gn, gg / gn, gb / gn));
-                } else {
-                    done(null);
-                }
-            } catch (e) {
-                done(null);
-            }
-        };
+        img.onload = () => done(colorFromImage(img));
         img.onerror = () => done(null);
         img.src = src;
     });
@@ -251,14 +213,75 @@ function extractLogoColor(src) {
 }
 
 // برای کارت‌هایی که رنگ تیمشان هنوز معلوم نیست، رنگ را از لوگو بگیر و روی کارت اعمال کن
+// رنگ غالب از یک تصویر لودشده (تصویر باید CORS-تمیز باشد)
+function colorFromImage(img) {
+    try {
+        const S = 32;
+        const cv = document.createElement('canvas');
+        cv.width = S; cv.height = S;
+        const ctx = cv.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(img, 0, 0, S, S);
+        const px = ctx.getImageData(0, 0, S, S).data;
+        // دسته‌بندی رنگ‌ها؛ پیکسل‌های پررنگ‌تر وزن بیشتری دارند
+        const buckets = {};
+        let gr = 0, gg = 0, gb = 0, gn = 0;
+        for (let i = 0; i < px.length; i += 4) {
+            const a = px[i + 3];
+            if (a < 128) continue;
+            const r = px[i], g = px[i + 1], b = px[i + 2];
+            const max = Math.max(r, g, b), min = Math.min(r, g, b);
+            const sat = max === 0 ? 0 : (max - min) / max;
+            gr += r; gg += g; gb += b; gn++;
+            if (sat < 0.28 || max < 40) continue;
+            const key = (r >> 5) + ',' + (g >> 5) + ',' + (b >> 5);
+            const w = 1 + sat * 2;
+            const bk = buckets[key] || (buckets[key] = { r: 0, g: 0, b: 0, n: 0, w: 0 });
+            bk.r += r; bk.g += g; bk.b += b; bk.n++; bk.w += w;
+        }
+        let best = null;
+        for (const k in buckets) if (!best || buckets[k].w > best.w) best = buckets[k];
+        const hex = (r, g, b) => '#' + [r, g, b].map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+        if (best && best.n >= Math.max(6, gn * 0.04)) return hex(best.r / best.n, best.g / best.n, best.b / best.n);
+        if (gn > 0) return hex(gr / gn, gg / gn, gb / gn); // لوگوی تقریباً بی‌رنگ
+        return null;
+    } catch (e) {
+        return null;
+    }
+}
+
+function saveLogoColor(keys, color) {
+    if (!color) return;
+    keys.forEach(k => { if (k && !isDefaultLogoImage(k)) logoColorCache[k] = color; });
+    try { localStorage.setItem(LOGO_COLOR_KEY, JSON.stringify(logoColorCache)); } catch (e) {}
+}
+
+// وقتی لوگوی خود کارت لود شد، رنگش از همان تصویر گرفته می‌شود (بدون درخواست دوم).
+// اگر لوگوی پروژه نبود و لوگوی فوتبالی جایش آمد، رنگ از لوگوی جایگزین گرفته می‌شود.
+function handleLogoLoad(img) {
+    if (!img || isDefaultLogoImage(img.currentSrc || img.src)) return;
+    const card = img.closest('.match-card, .md-hero-card');
+    if (!card) return;
+    let n;
+    if (card.classList.contains('match-card')) n = img.closest('.team.home') ? '1' : '2';
+    else n = [...card.querySelectorAll('.md-hero-logo')].indexOf(img) === 0 ? '1' : '2';
+    const key = card.dataset['logo' + n];
+    if (!key) return; // رنگ این تیم از قبل معلوم است
+    const src = img.currentSrc || img.src;
+    const color = logoColorCache[key] || logoColorCache[src] || colorFromImage(img);
+    if (!color) return;
+    if (!logoColorCache[key] || !logoColorCache[src]) saveLogoColor([key, src], color);
+    card.style.setProperty('--c' + n, color);
+}
+window.handleLogoLoad = handleLogoLoad;
+const LOGO_ONLOAD = 'handleLogoLoad(this)';
+
 function applyLogoColors(root) {
     if (!root) return;
     root.querySelectorAll('[data-logo1], [data-logo2]').forEach(el => {
         [['1', el.dataset.logo1], ['2', el.dataset.logo2]].forEach(([n, src]) => {
             if (!src) return;
-            extractLogoColor(src).then(color => {
-                if (color && el.isConnected) el.style.setProperty('--c' + n, color);
-            });
+            const color = logoColorCache[src];
+            if (color) el.style.setProperty('--c' + n, color);
         });
     });
 }
@@ -269,8 +292,10 @@ function applyLogoColors(root) {
 const FB_API = 'https://api.footballi.net/api/v2/match/tab/';
 const FB_RANGE_BEFORE = 3;          // چند روز قبل از امروز دریافت شود (برای نتایج صفحه روز بازی)
 const FB_RANGE_AFTER = 4;           // امروز + ۳ روز بعد (+۱ روز حاشیه برای اختلاف ساعت)
-const FB_LIVE_POLL_MS = 30 * 1000;  // به‌روزرسانی بازی‌های در جریان
-const FB_FULL_POLL_MS = 10 * 60 * 1000; // به‌روزرسانی کامل برنامه
+const FB_LIVE_POLL_MS = 25 * 1000;  // نتایج زنده: هر ۲۵ ثانیه، فقط وقتی بازی در جریان است
+const FB_TODAY_TTL_MS = 15 * 60 * 1000;   // برنامه‌ی امروز (بدون بازی زنده) هر ۱۵ دقیقه
+const FB_FUTURE_TTL_MS = 3 * 60 * 60 * 1000; // روزهای آینده هر ۳ ساعت (تغییر ساعت/تعویق/بازی جدید)
+const FB_PAST_RETRY_MS = 10 * 60 * 1000;  // روز گذشته فقط اگر بازی ناتمامی در آن مانده باشد
 const FB_FETCH_TIMEOUT_MS = 15000;
 const LIVE_FALLBACK_MS = 130 * 60 * 1000;   // اگر داده فوتبالی نبود: رفتار قبلی سایت
 const LIVE_MAX_MS = 5 * 60 * 60 * 1000;     // سقف ایمنی: بعد از ۵ ساعت حتماً پایان‌یافته
@@ -480,6 +505,13 @@ function logoAltsAttr(alts) {
 
 function handleLogoError(img) {
     if (!img) return;
+    if (img.crossOrigin && !img.dataset.noCors) {
+        try {
+            const u = new URL(img.src, location.href);
+            if (u.origin !== location.origin) { img.dataset.noCors = '1'; img.removeAttribute('crossorigin'); img.src = u.href; return; }
+        } catch (e) {}
+    }
+    if (img.dataset.noCors) { delete img.dataset.noCors; img.setAttribute('crossorigin', 'anonymous'); }
     const list = (img.dataset.alts || '').split('|').filter(Boolean);
     let next = list.shift();
     img.dataset.alts = list.join('|');
@@ -500,6 +532,74 @@ const LOGO_ONERROR = 'handleLogoError(this)';
 let manualMatches = [];
 const fbMatches = new Map();   // match_id → { raw, tab, league }
 let fbLoadedOnce = false;
+let fbTabFetchedAt = {};   // tabId → زمان آخرین دریافت موفق
+let fbDirty = true;        // داده‌ی فوتبالی از آخرین ساخت لیست تغییر کرده؟
+
+// --- حافظه‌ی نتایج: بعد از بستن و باز کردن دوباره‌ی اپ، آخرین نتایج فوراً نمایش داده می‌شوند ---
+const FB_STORE_KEY = 'footino_fb_v1';
+const FB_STORE_MAX_AGE_MS = 8 * 24 * 60 * 60 * 1000;
+function fbSlimTeam(t) {
+    t = t || {};
+    return { team_id: t.team_id, name_en: t.name_en, name_fa: t.name_fa, logo: t.logo };
+}
+function fbSlimRaw(r) {
+    return {
+        match_id: r.match_id, match_started: r.match_started, match_ended: r.match_ended,
+        home_team_score: r.home_team_score, away_team_score: r.away_team_score,
+        home_team_pen: r.home_team_pen, away_team_pen: r.away_team_pen,
+        status: r.status, timestamp: r.timestamp,
+        competition: r.competition ? { name_fa: r.competition.name_fa, name_en: r.competition.name_en } : null,
+        home_team: fbSlimTeam(r.home_team), away_team: fbSlimTeam(r.away_team)
+    };
+}
+// میزان پیشرفت یک بازی؛ داده‌ی قدیمی‌تر (کش سرور) هیچ‌وقت جای داده‌ی جدیدتر را نمی‌گیرد
+function fbProgress(r) {
+    const n = v => (Number(v) > 0 ? Number(v) : 0);
+    return [r.match_ended === true ? 1 : 0, r.match_started === true ? 1 : 0,
+            n(r.home_team_score) + n(r.away_team_score) + n(r.home_team_pen) + n(r.away_team_pen)];
+}
+function fbScoreSig(r) {
+    return [r.match_started === true, r.match_ended === true, r.home_team_score, r.away_team_score,
+            r.home_team_pen, r.away_team_pen].join(',');
+}
+function fbIsOlder(a, b) { // آیا a از b عقب‌تر است؟
+    const pa = fbProgress(a), pb = fbProgress(b);
+    for (let i = 0; i < pa.length; i++) { if (pa[i] !== pb[i]) return pa[i] < pb[i]; }
+    return false;
+}
+let fbSaveTimer = null;
+function fbSaveStore() {
+    clearTimeout(fbSaveTimer);
+    fbSaveTimer = setTimeout(() => {
+        try {
+            const keep = new Set(fbRangeTabs());
+            const list = [];
+            for (const [id, v] of fbMatches) {
+                if (!keep.has(v.tab)) continue;
+                list.push([id, { raw: fbSlimRaw(v.raw), tab: v.tab, league: v.league, leagueEn: v.leagueEn }]);
+            }
+            const tabs = {};
+            keep.forEach(t => { if (fbTabFetchedAt[t]) tabs[t] = fbTabFetchedAt[t]; });
+            localStorage.setItem(FB_STORE_KEY, JSON.stringify({ savedAt: Date.now(), list, tabs }));
+        } catch (e) { /* حافظه پر است یا در دسترس نیست */ }
+    }, 300);
+}
+function fbLoadStore() {
+    try {
+        const data = JSON.parse(localStorage.getItem(FB_STORE_KEY) || 'null');
+        if (!data || !Array.isArray(data.list) || Date.now() - data.savedAt > FB_STORE_MAX_AGE_MS) return 0;
+        const keep = new Set(fbRangeTabs());
+        if (data.tabs && typeof data.tabs === 'object') {
+            Object.keys(data.tabs).forEach(t => { if (keep.has(t)) fbTabFetchedAt[t] = Number(data.tabs[t]) || 0; });
+        }
+        let n = 0;
+        data.list.forEach(([id, v]) => {
+            if (!v || !v.raw || !keep.has(v.tab) || fbMatches.has(id)) return;
+            fbMatches.set(id, v); n++;
+        });
+        return n;
+    } catch (e) { return 0; }
+}
 
 function normFa(s) {
     return String(s || '')
@@ -597,7 +697,8 @@ async function fbFetchTab(tabId) {
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timer = ctrl ? setTimeout(() => ctrl.abort(), FB_FETCH_TIMEOUT_MS) : null;
     try {
-        const res = await fetch(FB_API + tabId, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined });
+        // پارامتر زمان‌دار: کش چنددقیقه‌ای سرور دور زده می‌شود (هر ۱۵ ثانیه یک نسخه‌ی تازه)
+        const res = await fetch(FB_API + tabId + '?_=' + Math.floor(Date.now() / 15000), { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const json = await res.json();
         if (!json || !json.success || !json.data || !Array.isArray(json.data.competition_matches)) {
@@ -612,11 +713,36 @@ async function fbFetchTab(tabId) {
                 list.push({ raw: m, league, leagueEn });
             });
         });
-        // جایگزینی داده‌های قبلی همین روز
+        // جایگزینی داده‌های قبلی همین روز — ولی اگر پاسخ سرور قدیمی‌تر از داده‌ی فعلی بود، داده‌ی فعلی می‌ماند
+        const fresh = new Set(list.map(x => x.raw.match_id));
         for (const [id, v] of fbMatches) {
-            if (v.tab === tabId) fbMatches.delete(id);
+            if (v.tab === tabId && !fresh.has(id)) { fbMatches.delete(id); fbDirty = true; }
         }
-        list.forEach(x => fbMatches.set(x.raw.match_id, { raw: x.raw, tab: tabId, league: x.league, leagueEn: x.leagueEn }));
+        const bucket = Math.floor(Date.now() / 15000);
+        list.forEach(x => {
+            const prev = fbMatches.get(x.raw.match_id);
+            if (prev && prev.raw && prev.raw.timestamp === x.raw.timestamp && fbIsOlder(x.raw, prev.raw)) {
+                prev.tab = tabId; prev.league = x.league; prev.leagueEn = x.leagueEn;
+                // شروع/پایان هیچ‌وقت به عقب برنمی‌گردد (پاسخ قدیمی سرور)
+                const flagsBack = (prev.raw.match_ended === true && x.raw.match_ended !== true) ||
+                                  (prev.raw.match_started === true && x.raw.match_started !== true);
+                if (flagsBack) return;
+                // کم شدن گل (رد شدن گل با VAR): اگر در دو دریافت جداگانه تکرار شد، پذیرفته می‌شود
+                const sig = fbScoreSig(x.raw);
+                if (prev.pendSig === sig && prev.pendBucket !== bucket) {
+                    fbMatches.set(x.raw.match_id, { raw: x.raw, tab: tabId, league: x.league, leagueEn: x.leagueEn });
+                    fbDirty = true;
+                } else if (prev.pendSig !== sig) {
+                    prev.pendSig = sig; prev.pendBucket = bucket;
+                }
+                return;
+            }
+            if (!prev || fbScoreSig(prev.raw) !== fbScoreSig(x.raw) || prev.raw.status !== x.raw.status ||
+                prev.raw.timestamp !== x.raw.timestamp || prev.tab !== tabId) fbDirty = true;
+            fbMatches.set(x.raw.match_id, { raw: x.raw, tab: tabId, league: x.league, leagueEn: x.leagueEn });
+        });
+        fbTabFetchedAt[tabId] = Date.now();
+        fbSaveStore();
         return true;
     } finally {
         if (timer) clearTimeout(timer);
@@ -636,6 +762,13 @@ async function fbFetchTabs(tabs) {
 function fbScore(n) {
     const v = Number(n);
     return Number.isFinite(v) && v >= 0 ? v : null;
+}
+
+// رقابت‌های ایرانی: همه‌ی بازی‌هایشان از فوتبالی نمایش داده می‌شود (حتی بدون تیم پشتیبانی‌شده)
+const FB_IRAN_COMP_FA = /لیگ\s*برتر\s*(?:خلیج\s*فارس|ایران)|جام\s*حذفی\s*ایران|^جام\s*حذفی$/;
+const FB_IRAN_COMP_EN = /persian\s*gulf|iran(?:ian)?\s*pro\s*league|hazfi/i;
+function isIranCompetition(entry) {
+    return FB_IRAN_COMP_FA.test(String(entry.league || '').trim()) || FB_IRAN_COMP_EN.test(String(entry.leagueEn || ''));
 }
 
 function fbInvolvesSupported(raw) {
@@ -752,8 +885,8 @@ function rebuildAllMatches() {
 
     candidates.forEach(entry => {
         if (used.has(entry.raw.match_id)) return;
-        // همه‌ی بازی‌های ملی + هر بازی باشگاهی که حداقل یک تیم پشتیبانی‌شده دارد
-        if (!entry.national && !fbInvolvesSupported(entry.raw)) return;
+        // همه‌ی بازی‌های ملی + لیگ برتر خلیج فارس و جام حذفی + هر بازی باشگاهی که حداقل یک تیم پشتیبانی‌شده دارد
+        if (!entry.national && !fbInvolvesSupported(entry.raw) && !isIranCompetition(entry)) return;
         // بازی‌هایی که هنوز تیم‌هایشان مشخص نیست (نامشخص/TBC) نمایش داده نشوند
         if (/^tbc$|^tba$/i.test(String(entry.raw.home_team.name_en || '').trim()) && /^tbc$|^tba$/i.test(String(entry.raw.away_team.name_en || '').trim())) return;
         const am = autoMatchFromFb(entry);
@@ -801,62 +934,115 @@ function scoreHTML(m, cls) {
     return `<span class="fb-score ${cls || ''}"><span class="fb-score-nums"><b>${FA(s1)}</b><i>-</i><b>${FA(s2)}</b></span>${pen}</span>`;
 }
 
-let fbLiveBusy = false;
-async function fbRefreshLive() {
-    if (fbLiveBusy || document.hidden) return;
-    const now = Date.now();
+// روزهایی که باید از فوتبالی گرفته شوند:
+// امروز هر ۱۵ دقیقه، آینده هر ۳ ساعت، گذشته فقط اگر هنوز بازی ناتمامی دارد؛ روز جدید = فقط همان روز
+function fbStaleTabs(now) {
+    const todayTab = tabIdOf(new Date());
+    const out = [];
+    fbRangeTabs().forEach(tab => {
+        const at = fbTabFetchedAt[tab] || 0;
+        if (!at) { out.push(tab); return; }
+        const age = now - at;
+        if (tab === todayTab) { if (age > FB_TODAY_TTL_MS) out.push(tab); return; }
+        if (tab > todayTab) { if (age > FB_FUTURE_TTL_MS) out.push(tab); return; }
+        if (age < FB_PAST_RETRY_MS) return;
+        for (const [, e] of fbMatches) {
+            if (e.tab !== tab || e.raw.match_ended === true) continue;
+            if (/تعویق|لغو|کنسل/.test(String(e.raw.status || ''))) continue;
+            if (e.raw.timestamp * 1000 < now) { out.push(tab); break; }
+        }
+    });
+    return out;
+}
+
+// روزهایی که بازی زنده (یا در آستانه‌ی شروع) دارند
+function fbLiveTabs(now) {
     const tabs = new Set();
     for (const [, e] of fbMatches) {
         const t = e.raw.timestamp * 1000;
-        if (e.raw.match_ended) continue;
+        if (e.raw.match_ended === true) continue;
         if (t - now > 5 * 60 * 1000) continue;
         if (now - t > LIVE_MAX_MS) continue;
+        if (/تعویق|لغو|کنسل/.test(String(e.raw.status || '')) && e.raw.match_started !== true) continue;
         if (!fbInvolvesSupported(e.raw) && !allMatches.some(m => m.fb && m.fb.id === e.raw.match_id)) continue;
         tabs.add(e.tab);
     }
-    if (!tabs.size) return;
-    fbLiveBusy = true;
-    try {
-        const ok = await fbFetchTabs([...tabs]);
-        if (ok) onMatchDataUpdated();
-    } finally {
-        fbLiveBusy = false;
-    }
+    return tabs;
 }
 
-let fbFullBusy = false;
-async function fbRefreshAll() {
-    if (fbFullBusy) return 0;
-    fbFullBusy = true;
+// زمان‌بند واحد درخواست‌ها؛ withToday = هنگام باز شدن/برگشت به اپ، امروز حتماً تازه شود
+let fbTickBusy = false;
+async function fbTick(withToday) {
+    if (fbTickBusy || document.hidden) return 0;
+    fbTickBusy = true;
     try {
-        const ok = await fbFetchTabs(fbRangeTabs());
-        if (ok) onMatchDataUpdated();
+        const now = Date.now();
+        const first = fbLiveTabs(now);
+        if (withToday) first.add(tabIdOf(new Date()));
+        const rest = fbStaleTabs(now).filter(t => !first.has(t));
+        let ok = 0;
+        if (first.size) {
+            ok += await fbFetchTabs([...first]);
+            onMatchDataUpdated();
+        }
+        if (rest.length) {
+            ok += await fbFetchTabs(rest);
+            onMatchDataUpdated();
+        }
         return ok;
     } finally {
-        fbFullBusy = false;
+        fbTickBusy = false;
     }
 }
 
-function onMatchDataUpdated() {
-    rebuildAllMatches();
+// رسم دوباره فقط وقتی چیزی واقعاً تغییر کرده (هر بخش امضای خودش را چک می‌کند)
+function refreshViews() {
     renderAllMatches();
     initCountdown();
     renderMatchday();
 }
 
+function onMatchDataUpdated() {
+    if (fbDirty) {
+        fbDirty = false;
+        rebuildAllMatches();
+    }
+    refreshViews();
+}
+
 // --- ۲. بارگذاری و رندر کردن مسابقات ---
 async function loadMatches() {
-    renderSkeletonLoaders();
+    // اول آخرین نتایج ذخیره‌شده (بدون انتظار برای اینترنت)، بعد داده‌ی تازه
+    const restored = fbLoadStore();
+    if (restored) fbLoadedOnce = true;
+    // اسکلتون فقط وقتی حافظه خالی است
+    if (!restored) renderSkeletonLoaders();
 
     const manualP = fetch('matches.json', { cache: 'no-store' })
         .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
         .then(data => { manualMatches = Array.isArray(data) ? data : []; return true; })
         .catch(err => { console.error('matches.json:', err); manualMatches = []; return false; });
 
-    const fbP = fbFetchTabs(fbRangeTabs()).catch(err => { console.error('footballi:', err); return 0; });
+    // اول امروز و بازی‌های زنده (سریع)، بعد بقیه‌ی روزهایی که در حافظه نیستند یا کهنه‌اند
+    const nowL = Date.now();
+    const firstTabs = fbLiveTabs(nowL);
+    firstTabs.add(tabIdOf(new Date()));
+    const fbP = fbFetchTabs([...firstTabs]).catch(err => { console.error('footballi:', err); return 0; });
 
-    const [manualOk, fbOk] = await Promise.all([manualP, fbP]);
-    await new Promise(resolve => setTimeout(resolve, 400));
+    let fbOk = 0;
+    const manualOk = await manualP;
+    if (restored) {
+        // با نتایج ذخیره‌شده فوراً رسم شود؛ داده‌ی تازه که رسید جایگزین می‌شود
+        rebuildAllMatches();
+        renderAllMatches(true);
+        initCountdown();
+        renderMatchday();
+        fbP.then(ok => { if (ok) onMatchDataUpdated(); });
+        fbOk = restored;
+        await fbP;
+    } else {
+        fbOk = await fbP;
+    }
 
     if (!manualOk && !fbOk) {
         matchListContainer.innerHTML = `
@@ -868,10 +1054,18 @@ async function loadMatches() {
         allMatches = [];
         renderMatchday();
     } else {
+        fbDirty = false;
         rebuildAllMatches();
-        renderAllMatches();
-        initCountdown();
-        renderMatchday();
+        refreshViews();
+    }
+    // بقیه‌ی روزها (فقط آن‌هایی که لازم است)
+    {
+        const restTabs = fbStaleTabs(Date.now()).filter(t => !firstTabs.has(t));
+        if (restTabs.length) {
+            fbFetchTabs(restTabs).then(ok => {
+                if (ok) onMatchDataUpdated();
+            }).catch(() => {});
+        }
     }
 
     let lastDayStr = getDateString(new Date());
@@ -884,19 +1078,24 @@ async function loadMatches() {
             return;
         }
         if (!manualOk && !fbLoadedOnce) return;
-        rebuildAllMatches();
-        renderAllMatches();
-        initCountdown();
-        renderMatchday();
+        // بدون ساختن دوباره‌ی لیست؛ فقط اگر وضعیتی (شروع/پایان) عوض شده باشد رسم می‌شود
+        refreshViews();
     }, 10000);
 
-    // نتایج زنده از فوتبالی
-    setInterval(fbRefreshLive, FB_LIVE_POLL_MS);
-    setInterval(fbRefreshAll, FB_FULL_POLL_MS);
-    document.addEventListener('visibilitychange', () => {
-        if (!document.hidden) fbRefreshLive();
-    });
-    window.addEventListener('online', () => fbRefreshAll());
+    // درخواست به فوتبالی: زنده هر ۲۵ ثانیه، بقیه فقط وقتی کهنه شده‌اند
+    setInterval(() => fbTick(false), FB_LIVE_POLL_MS);
+    // برگشت به اپ (از پس‌زمینه یا باز کردن دوباره): وضعیت‌ها فوراً درست و نتایج تازه می‌شوند
+    let hiddenAt = 0;
+    const onResume = () => {
+        if (document.hidden) { hiddenAt = Date.now(); return; }
+        const away = hiddenAt ? Date.now() - hiddenAt : Infinity;
+        hiddenAt = 0;
+        if (manualOk || fbLoadedOnce) onMatchDataUpdated();
+        fbTick(away > 60 * 1000);
+    };
+    document.addEventListener('visibilitychange', onResume);
+    window.addEventListener('pageshow', e => { if (e.persisted) { hiddenAt = 1; onResume(); } });
+    window.addEventListener('online', () => fbTick(true));
 }
 
 // تغییر روز (نیمه‌شب): نوار تاریخ و داده‌ها تازه می‌شوند
@@ -909,16 +1108,20 @@ function onNewDay() {
         d.setDate(today.getDate() + i);
         mdStripDates.push(d);
     }
-    if (!mdStripDates.some(d => toDateStr(d) === mdSelectedDateStr)) {
+    // اگر کاربر روی «امروز» بود، بعد از نیمه‌شب به امروزِ جدید می‌رود
+    const prevDay = new Date(today);
+    prevDay.setDate(today.getDate() - 1);
+    if (mdSelectedDateStr === toDateStr(prevDay) || !mdStripDates.some(d => toDateStr(d) === mdSelectedDateStr)) {
         mdSelectedDate = today;
         mdSelectedDateStr = toDateStr(today);
     }
     buildDateStrip();
+    fbDirty = false;
     rebuildAllMatches();
     renderAllMatches();
     initCountdown();
     renderMatchday(true);
-    fbRefreshAll();
+    fbTick(true);   // فقط روز جدید (و امروز) گرفته می‌شود
 }
 
 function renderSkeletonLoaders() {
@@ -1091,9 +1294,8 @@ function scrollToMatchCard(matchId) {
 }
 
 // --- ۳. سیستم تایمر و مدیریت پرچم‌های شمارش معکوس ---
-function initCountdown() {
-    if (countdownInterval) clearInterval(countdownInterval);
-
+let cdLastKey = null;
+function initCountdown(force) {
     const nowTime = new Date().getTime();
     const defaultLogo = getDefaultLogo();
 
@@ -1102,6 +1304,12 @@ function initCountdown() {
         const matchStartTime = getMatchDateTime(match).getTime();
         return matchStartTime > nowTime;
     });
+
+    // اگر بازی هدف و لوگوهایش عوض نشده، شمارنده‌ی فعلی دست نمی‌خورد
+    const key = targetMatch ? [getMatchId(targetMatch), targetMatch.team1Image, targetMatch.team2Image, targetMatch.isClub, defaultLogo].join('|') : '';
+    if (!force && key === cdLastKey && (key === '' || countdownInterval)) return;
+    cdLastKey = key;
+    if (countdownInterval) { clearInterval(countdownInterval); countdownInterval = null; }
 
     if (!targetMatch) {
         countdownBanner.style.display = 'none';
@@ -1165,6 +1373,8 @@ function initCountdown() {
 
             countdownBanner.style.display = 'none';
             clearInterval(countdownInterval);
+            countdownInterval = null;
+            cdLastKey = null;
             currentCountdownMatchId = null;
             renderAllMatches();
             return;
@@ -1328,7 +1538,13 @@ function renderMatchday(force) {
     const timelineTitle = document.getElementById('md-timeline-title');
     if (!timeline) return;
 
-    const dayMatches = (allMatches || []).filter(m => m.date === mdSelectedDateStr);
+    // بازی‌های زنده‌ی روزهای قبل (مثلاً بازی دیروقتی که از نیمه‌شب گذشته) تا پایانشان در صفحه‌ی امروز هم می‌مانند
+    const nowForDay = Date.now();
+    const todayStr = getDateString(new Date());
+    const dayMatches = (allMatches || []).filter(m =>
+        m.date === mdSelectedDateStr ||
+        (mdSelectedDateStr === todayStr && m.date < todayStr && getMatchState(m, nowForDay) === 'live')
+    );
 
     // فقط وقتی چیزی تغییر کرده دوباره رسم شود (تا کاروسل و گروه‌های بسته‌شده به‌هم نریزند)
     const nowMs = Date.now();
@@ -1388,7 +1604,7 @@ function renderMatchday(force) {
 
     // مرتب‌سازی بازی‌های هر گروه بر اساس ساعت + گروه‌ها بر اساس ساعت اولین بازی
     groups.forEach(g => {
-        g.matches.sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+        g.matches.sort((a, b) => (getMatchDateTime(a) - getMatchDateTime(b)) || (a.time || '').localeCompare(b.time || ''));
     });
     groups.sort((a, b) => {
         const ta = Math.min(...a.matches.map(m => getMatchDateTime(m).getTime()));
@@ -1456,14 +1672,14 @@ function buildMatchCardHTML(m, opts = {}) {
       <article class="${cls}" style="--c1:${c1};--c2:${c2}" data-match-id="${getMatchId(m)}"${logoColorAttrs(m)}>
         <div class="team home">
           <span class="team-name">${m.team1}</span>
-          <img class="crest" src="${logo1}" alt="" loading="lazy"${logoAltsAttr(m.team1Alts)} onerror="${LOGO_ONERROR}">
+          <img class="crest${m.isClub ? '' : ' is-flag'}" src="${logo1}" alt="" loading="lazy" crossorigin="anonymous"${logoAltsAttr(m.team1Alts)} onload="${LOGO_ONLOAD}" onerror="${LOGO_ONERROR}">
         </div>
         <div class="match-center">
           ${centerHTML}
           ${opts.hideLeague ? '' : `<div class="match-league">${m.league || ''}</div>`}
         </div>
         <div class="team away">
-          <img class="crest" src="${logo2}" alt="" loading="lazy"${logoAltsAttr(m.team2Alts)} onerror="${LOGO_ONERROR}">
+          <img class="crest${m.isClub ? '' : ' is-flag'}" src="${logo2}" alt="" loading="lazy" crossorigin="anonymous"${logoAltsAttr(m.team2Alts)} onload="${LOGO_ONLOAD}" onerror="${LOGO_ONERROR}">
           <span class="team-name">${m.team2}</span>
         </div>
       </article>`;
@@ -1506,7 +1722,7 @@ function buildHeroSlideHTML(m) {
 
     // لوگو فقط با خط سفید ظریف دور شکل خودش
     const logo = (src, alt, alts) =>
-        `<img class="md-hero-logo" src="${src}" alt="${alt}" loading="lazy"${logoAltsAttr(alts)} onerror="${LOGO_ONERROR}">`;
+        `<img class="md-hero-logo${m.isClub ? '' : ' is-flag'}" src="${src}" alt="${alt}" loading="lazy" crossorigin="anonymous"${logoAltsAttr(alts)} onload="${LOGO_ONLOAD}" onerror="${LOGO_ONERROR}">`;
 
     return `
       <article class="md-hero-slide">
@@ -1779,6 +1995,7 @@ function resolveTheme(pref) {
 }
 
 function syncThemeUI(pref) {
+    if (!pref) pref = getThemePref();
     document.querySelectorAll('[data-theme-pick]').forEach(b =>
         b.setAttribute('aria-pressed', String(b.dataset.themePick === pref)));
     const resolved = resolveTheme(pref);
@@ -1791,9 +2008,9 @@ function applyTheme(pref) {
     document.documentElement.setAttribute('data-theme', resolved);
 
     if (resolved === 'dark') {
-        themeIcon.className = 'fas fa-sun theme-icon';
+        themeIcon.dataset.icon = 'sun';
     } else {
-        themeIcon.className = 'fas fa-moon theme-icon';
+        themeIcon.dataset.icon = 'moon';
     }
     localStorage.setItem('theme', pref);
     syncThemeUI(pref);
@@ -1801,7 +2018,7 @@ function applyTheme(pref) {
 
 function refreshAfterThemeChange() {
     renderAllMatches(true);
-    initCountdown();
+    initCountdown(true);
     renderMatchday(true);
 }
 
@@ -1831,22 +2048,16 @@ function toggleThemeWithAnimation() {
     const current = resolveTheme(getThemePref());
     const newTheme = current === 'dark' ? 'light' : 'dark';
 
-    // چرخش ملایم آیکون
+    // تم بلافاصله عوض می‌شود؛ چرخش آیکون همزمان اجرا می‌شود
+    applyTheme(newTheme);
+    themeIcon.style.transition = 'none';
+    themeIcon.style.transform = 'rotate(-180deg)';
+    void themeIcon.offsetWidth;
     themeIcon.style.transition = 'transform 0.4s ease';
-    themeIcon.style.transform = 'rotate(180deg)';
+    themeIcon.style.transform = 'rotate(0deg)';
 
-    setTimeout(() => {
-        // تعویض تم + رندر مجدد لوگوها با تم جدید
-        applyTheme(newTheme);
-        refreshAfterThemeChange();
-
-        // برگرداندن آیکون
-        themeIcon.style.transform = 'rotate(0deg)';
-
-        setTimeout(() => {
-            themeIcon.style.transition = 'none';
-        }, 400);
-    }, 200);
+    // رندر مجدد لوگوها با تم جدید بعد از نقاشی فریم
+    requestAnimationFrame(() => refreshAfterThemeChange());
 }
 
 themeToggleBtn.addEventListener('click', toggleThemeWithAnimation);
@@ -1930,6 +2141,8 @@ document.querySelectorAll('[data-theme-pick]').forEach(b => {
     let firstBuild = true;
 
     function displacementMap(w, h, r, bezel) {
+        w = Math.max(1, Math.round(w) || 0);
+        h = Math.max(1, Math.round(h) || 0);
         const c = document.createElement('canvas');
         c.width = w; c.height = h;
         const ctx = c.getContext('2d');
@@ -2054,7 +2267,7 @@ document.querySelectorAll('[data-theme-pick]').forEach(b => {
 // --- راه‌اندازی اولیه ---
 document.addEventListener('DOMContentLoaded', () => {
     loadTheme();
-    syncThemeUI();
+    syncThemeUI(getThemePref());
     loadMatches();
     initMatchday();
     startHeroTicker();
