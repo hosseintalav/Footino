@@ -1,4 +1,47 @@
 /* تنظیمات کلی و حذف افکت آبی مرورگر */
+
+/* فونت وزیرمتن — فایل‌های محلی در assets/font */
+@font-face {
+    font-family: 'Vazirmatn';
+    src: url('assets/font/Vazirmatn-Regular.woff2') format('woff2'),
+         url('assets/font/Vazirmatn-Regular.ttf') format('truetype');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Vazirmatn';
+    src: url('assets/font/Vazirmatn-Medium.woff2') format('woff2'),
+         url('assets/font/Vazirmatn-Medium.ttf') format('truetype');
+    font-weight: 500;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Vazirmatn';
+    src: url('assets/font/Vazirmatn-SemiBold.woff2') format('woff2'),
+         url('assets/font/Vazirmatn-SemiBold.ttf') format('truetype');
+    font-weight: 600;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Vazirmatn';
+    src: url('assets/font/Vazirmatn-Bold.woff2') format('woff2'),
+         url('assets/font/Vazirmatn-Bold.ttf') format('truetype');
+    font-weight: 700;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Vazirmatn';
+    src: url('assets/font/Vazirmatn-ExtraBold.woff2') format('woff2'),
+         url('assets/font/Vazirmatn-ExtraBold.ttf') format('truetype');
+    font-weight: 800;
+    font-style: normal;
+    font-display: swap;
+}
+
 * {
     -webkit-tap-highlight-color: transparent;
     outline: none;
@@ -1571,7 +1614,6 @@ body {
     .live-dot { animation: none; }
 }
 
-.match-card.is-past { opacity: .65; }
 
 @media (max-width: 380px) {
     .match-card .team-name { font-size: 12px; }
@@ -1634,7 +1676,6 @@ body {
     box-shadow: 0 20px 44px -20px rgba(0, 0, 0, .45);
 }
 
-.md-hero-card.is-past { opacity: .78; }
 
 /* نام لیگ / مرحله در بالای کارت */
 .md-hero-league {
@@ -2072,3 +2113,126 @@ body {
     animation: none;
     pointer-events: none;
 }
+
+/* پرچم‌های ملی در صفحه‌ی «روز بازی»: دایره‌ای */
+.match-card .crest.is-flag {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    object-fit: cover;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, .25);
+}
+.md-hero-logo.is-flag {
+    border-radius: 50%;
+    object-fit: cover;
+    filter: none;
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, .9), 0 6px 18px rgba(0, 0, 0, .25);
+}
+@media (max-width: 380px) {
+    .match-card .crest.is-flag { width: 30px; height: 30px; }
+}
+
+/* =====================================================
+   صفحه تنظیمات — بازطراحی (شبکه‌ی ۴/۸ پیکسلی، سلسله‌مراتب واضح، جداکننده‌ی تورفته)
+   ===================================================== */
+#page-settings { padding-inline: 16px; }
+#page-settings .page-head { margin: 28px 4px 20px; }
+#page-settings .page-head h1 { font-size: 30px; font-weight: 800; letter-spacing: -0.2px; }
+
+
+.set-group { margin-top: 28px; }
+
+#page-settings .group-title {
+    margin: 0 16px 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+}
+#page-settings .group-note {
+    margin: 8px 16px 0;
+    font-size: 12.5px;
+    line-height: 1.7;
+    color: var(--muted);
+}
+
+#page-settings .card-list {
+    margin: 0;
+    border-radius: 20px;
+    box-shadow: 0 1px 2px var(--shadow-color);
+}
+/* جداکننده فقط زیر متن، نه زیر آیکون (مثل iOS) */
+#page-settings .card-list > * + * { border-top: 0; position: relative; }
+#page-settings .card-list > * + *::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    inset-inline-start: 64px;
+    inset-inline-end: 0;
+    height: 1px;
+    background: var(--border-color);
+    opacity: .8;
+}
+
+#page-settings .set-row {
+    min-height: 56px;
+    padding: 10px 16px;
+    gap: 14px;
+}
+#page-settings .set-row:hover { background: color-mix(in srgb, var(--text-color) 4%, transparent); }
+#page-settings .theme-wrap .set-row:hover { background: none; }
+
+/* آیکون‌های توپر با گلیف سفید: خوانایی و کنتراست بهتر در هر دو تم */
+#page-settings .set-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    color: #fff;
+    background: var(--ic, #888);
+}
+#page-settings .set-icon svg { width: 19px; height: 19px; stroke-width: 2; }
+
+#page-settings .set-title { font-size: 15.5px; font-weight: 500; line-height: 1.5; }
+#page-settings .set-sub { font-size: 12.5px; line-height: 1.5; }
+.set-value {
+    flex: none;
+    font-size: 14px;
+    color: var(--muted);
+}
+#page-settings .set-chevron { width: 16px; height: 16px; opacity: .7; }
+
+#page-settings .theme-wrap { padding: 12px 16px 16px; }
+#page-settings .theme-tiles { gap: 8px; margin-top: 12px; }
+#page-settings .theme-tile {
+    padding: 8px;
+    gap: 8px;
+    border-radius: 16px;
+    border-width: 1.5px;
+}
+#page-settings .theme-tile[aria-pressed="true"] {
+    border-color: var(--text-color);
+    background: color-mix(in srgb, var(--text-color) 5%, transparent);
+}
+#page-settings .mini { height: 52px; border-radius: 10px; }
+
+#page-settings .about { padding: 16px; }
+#page-settings .about p { margin: 14px 0 0; font-size: 14px; line-height: 1.9; }
+
+#page-settings .version { margin: 32px 0 8px; font-size: 12px; }
+
+@media (min-width: 600px) {
+    #page-settings { padding-inline: 24px; }
+}
+
+/* آیکون‌های SVG داخلی (جایگزین Font Awesome) */
+i.ico {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-style: normal;
+    line-height: 1;
+}
+i.ico svg { width: 1em; height: 1em; display: block; }
+.theme-icon .i-moon { display: none; }
+.theme-icon[data-icon="moon"] .i-sun { display: none; }
+.theme-icon[data-icon="moon"] .i-moon { display: block; }
+.modal-btn i.ico { font-size: 1.15em; }
