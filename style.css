@@ -1393,7 +1393,7 @@ body {
 
 .md-timeline .match-card { margin-bottom: 6px; }
 
-/* گروه‌بندی لیگ‌ها — قابل جمع‌کردن با آیکون */
+/* گروه‌بندی لیگ‌ها */
 .md-league-group { margin-bottom: 14px; }
 .md-league-group:last-child { margin-bottom: 0; }
 .md-league-group .match-card:last-child { margin-bottom: 0; }
@@ -1401,53 +1401,11 @@ body {
 .md-league-head {
     display: flex;
     align-items: center;
-    gap: 8px;
-    width: 100%;
+    margin: 0;
     padding: 4px 8px 10px;
-    background: none;
-    border: 0;
     font: inherit;
     color: inherit;
-    cursor: pointer;
-    text-align: start;
-    border-radius: 14px;
 }
-
-.md-league-head:focus-visible {
-    outline: 2px solid var(--text-color);
-    outline-offset: -2px;
-}
-
-.md-league-chevron {
-    width: 17px;
-    height: 17px;
-    flex: none;
-    fill: none;
-    stroke: var(--muted);
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    transform: rotate(180deg);
-    transition: transform .3s ease;
-}
-
-.md-league-group.is-collapsed .md-league-chevron { transform: none; }
-
-/* بدنه‌ی گروه — انیمیشن نرمِ جمع/باز شدن (grid-template-rows: 1fr ↔ 0fr) */
-.md-league-body {
-    display: grid;
-    grid-template-rows: 1fr;
-    transition: grid-template-rows .38s cubic-bezier(.4, 0, .2, 1);
-}
-.md-league-group.is-collapsed .md-league-body { grid-template-rows: 0fr; }
-
-.md-league-matches {
-    overflow: hidden;
-    min-height: 0;
-    opacity: 1;
-    transition: opacity .3s ease;
-}
-.md-league-group.is-collapsed .md-league-matches { opacity: 0; }
 
 .md-league-name {
     font-size: 13px;
@@ -2089,11 +2047,8 @@ body {
 .match-card .match-main.live .fb-pen { color: var(--live-score); }
 .match-card .match-main.live + .live-badge { margin-top: 4px; }
 
-/* کارت‌های بیرون از صفحه رسم نشوند تا جابه‌جایی صفحات و نوبار روان بماند */
-.match-item {
-    content-visibility: auto;
-    contain-intrinsic-size: auto 75px;
-}
+/* کارت‌های روز بازی بیرون از صفحه رسم نشوند تا جابه‌جایی صفحات و نوبار روان بماند
+   (کارت‌های صفحه‌ی اصلی همیشه فوراً رسم می‌شوند، حتی قبل از لود عکس‌ها) */
 .match-card {
     content-visibility: auto;
     contain-intrinsic-size: auto 72px;
@@ -2236,3 +2191,239 @@ i.ico svg { width: 1em; height: 1em; display: block; }
 .theme-icon[data-icon="moon"] .i-sun { display: none; }
 .theme-icon[data-icon="moon"] .i-moon { display: block; }
 .modal-btn i.ico { font-size: 1.15em; }
+
+
+/* ===================================================
+   تغییر تم با View Transition: در طول جابه‌جایی، transitionهای رنگ المان‌ها خاموش‌اند
+   و مرورگر کل صفحه را یکجا محو می‌کند (نرم‌تر و سبک‌تر)
+   =================================================== */
+html.theme-vt *:not(.theme-icon),
+html.theme-vt *::before,
+html.theme-vt *::after {
+    transition: none !important;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation-duration: .38s;
+    animation-timing-function: cubic-bezier(.4, 0, .2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+    ::view-transition-old(root),
+    ::view-transition-new(root) { animation: none; }
+}
+
+
+/* ===================================================
+   ظاهر شدن نرم لوگوهای صفحه‌ی اصلی (fade in سریع)
+   =================================================== */
+.match-item .flag-front {
+    opacity: 0;
+    transition: opacity .22s ease-out;
+}
+.match-item .flag-backdrop {
+    opacity: 0;
+    transition: opacity .3s ease-out;
+}
+.match-item .flag-wrapper.is-loaded .flag-front { opacity: 1; }
+.match-item .flag-wrapper.is-loaded .flag-backdrop { opacity: .85; }
+.match-item .flag-wrapper.no-fade .flag-front,
+.match-item .flag-wrapper.no-fade .flag-backdrop { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+    .match-item .flag-front, .match-item .flag-backdrop { transition: none; }
+}
+
+/* ===================================================
+   جستجوی تیم و رقابت (به‌جای هدر)
+   =================================================== */
+.main-header { flex-wrap: wrap; }
+.main-header.is-search {
+    padding-top: calc(12px + env(safe-area-inset-top));
+    padding-bottom: 10px;
+}
+.main-header.is-search > .header-left,
+.main-header.is-search > .header-center,
+.main-header.is-search > .header-right { display: none; }
+
+.search-bar {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    animation: searchIn .2s ease-out;
+}
+.search-bar[hidden] { display: none; }
+@keyframes searchIn {
+    from { opacity: 0; transform: translateY(-6px); }
+    to { opacity: 1; transform: none; }
+}
+.search-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.search-field {
+    flex: 1;
+    min-width: 0;
+    height: 46px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 14px;
+    border-radius: 23px;
+    border: 1px solid var(--border-color);
+    background: var(--card-color);
+    box-shadow: 0 2px 8px var(--shadow-color);
+    cursor: text;
+}
+.search-field:focus-within { border-color: var(--highlight-border); }
+.search-ico {
+    width: 19px;
+    height: 19px;
+    flex-shrink: 0;
+    fill: none;
+    stroke: var(--muted);
+    stroke-width: 2.4;
+    stroke-linecap: round;
+}
+#search-input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    border: 0;
+    background: transparent;
+    color: var(--text-color);
+    font: inherit;
+    font-size: 16px;   /* کمتر از ۱۶ در iOS باعث زوم خودکار می‌شود */
+    padding: 0;
+    -webkit-appearance: none;
+            appearance: none;
+}
+#search-input::placeholder { color: var(--muted); }
+#search-input::-webkit-search-cancel-button,
+#search-input::-webkit-search-decoration { -webkit-appearance: none; display: none; }
+.search-clear {
+    width: 26px;
+    height: 26px;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: 50%;
+    padding: 0;
+    background: var(--glass-bg);
+    cursor: pointer;
+}
+.search-clear[hidden] { display: none; }
+.search-clear svg, .search-chip-x svg {
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: var(--text-color);
+    stroke-width: 2.6;
+    stroke-linecap: round;
+}
+.search-cancel {
+    flex-shrink: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text-color);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 8px 2px;
+    cursor: pointer;
+}
+
+/* جستجوهای اخیر: افقی، هر کدام در یک کادر گرد با ضربدر */
+.search-recent {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    padding: 1px 1px 2px;
+}
+.search-recent::-webkit-scrollbar { display: none; }
+.search-recent[hidden] { display: none; }
+.search-chip {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    height: 34px;
+    border-radius: 17px;
+    border: 1px solid var(--border-color);
+    background: var(--card-color);
+    overflow: hidden;
+}
+.search-chip-text {
+    border: 0;
+    background: transparent;
+    color: var(--text-color);
+    font: inherit;
+    font-size: 13px;
+    padding: 0 12px 0 4px;
+    height: 100%;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.search-chip-x {
+    width: 30px;
+    height: 100%;
+    display: grid;
+    place-items: center;
+    border: 0;
+    background: transparent;
+    padding: 0 0 0 0;
+    padding-inline-start: 8px;
+    cursor: pointer;
+    opacity: .7;
+}
+.search-chip-x:active, .search-chip-text:active { opacity: .5; }
+
+/* نتایج جستجو */
+body.is-searching-q #countdown-banner { display: none !important; }
+.search-group-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text-color);
+    margin: 18px 4px 8px;
+}
+.search-group-title:first-child { margin-top: 4px; }
+.search-row-label { opacity: .85; }
+.search-empty { padding-top: 40px; }
+
+/* اسکلتون نتیجه (تا وقتی نتیجه‌ی بازی قبلی از فوتبالی برسد) */
+.score-skel .skel-num {
+    display: inline-block;
+    width: 14px;
+    height: 18px;
+    border-radius: 5px;
+    background: linear-gradient(90deg, var(--border-color) 0%, var(--glass-bg) 50%, var(--border-color) 100%);
+    background-size: 200% 100%;
+    animation: scoreSkel 1.1s linear infinite;
+}
+@keyframes scoreSkel { from { background-position: 200% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .score-skel .skel-num { animation: none; } }
+.fb-score.score-in .fb-score-nums { animation: scoreIn .25s ease-out; }
+@keyframes scoreIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* بستن نرم نوار جستجو و برگشت هدر */
+.main-header.is-search-closing .search-bar {
+    animation: searchOut .16s ease-in forwards;
+    pointer-events: none;
+}
+@keyframes searchOut {
+    from { opacity: 1; transform: none; }
+    to { opacity: 0; transform: translateY(-6px); }
+}
+.main-header.is-header-in > .header-left,
+.main-header.is-header-in > .header-center,
+.main-header.is-header-in > .header-right { animation: headerIn .2s ease-out; }
+@keyframes headerIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .main-header.is-search-closing .search-bar,
+    .main-header.is-header-in > * { animation-duration: .01s; }
+}
