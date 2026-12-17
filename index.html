@@ -28,9 +28,115 @@
     <link rel="preload" href="assets/font/Vazirmatn-Bold.woff2" as="font" type="font/woff2" crossorigin>
     <!-- اتصال زودهنگام به سرورهای داده و لوگو -->
     <link rel="preconnect" href="https://api.footballi.net" crossorigin>
-    <link rel="preconnect" href="https://cdn.oddrun.ir">
-    <link rel="preconnect" href="https://flagcdn.com">
-    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://cdn.oddrun.ir" crossorigin>
+    <link rel="preconnect" href="https://flagcdn.com" crossorigin>
+
+    <!-- تم ذخیره‌شده قبل از اولین نقاشی اعمال می‌شود (بدون چشمک تم اشتباه) -->
+    <script>
+    (function () {
+        var d = document.documentElement;
+        try {
+            var t = localStorage.getItem('theme');
+            if (t !== 'light' && t !== 'dark') t = (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+            d.setAttribute('data-theme', t);
+            if (localStorage.getItem('footino_fb_v1')) d.classList.add('has-store');
+        } catch (e) {}
+        var done;
+        window.__cssReady = new Promise(function (r) { done = r; });
+        window.__cssDone = function () { d.classList.add('css-ready'); done(); };
+        // اگر رویداد load استایل به هر دلیلی نرسید، سایت معطل نماند
+        setTimeout(function () { window.__cssDone(); }, 4000);
+    })();
+    </script>
+
+    <!-- CSS حیاتی: هدر، نوار پایین و اسکلتون — بقیه‌ی استایل‌ها بدون مسدود کردن رندر بارگذاری می‌شوند -->
+    <style id="critical-css">
+@font-face{font-family: 'Vazirmatn'; src: url('assets/font/Vazirmatn-Regular.woff2') format('woff2'), url('assets/font/Vazirmatn-Regular.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap;}
+@font-face{font-family: 'Vazirmatn'; src: url('assets/font/Vazirmatn-Medium.woff2') format('woff2'), url('assets/font/Vazirmatn-Medium.ttf') format('truetype'); font-weight: 500; font-style: normal; font-display: swap;}
+@font-face{font-family: 'Vazirmatn'; src: url('assets/font/Vazirmatn-SemiBold.woff2') format('woff2'), url('assets/font/Vazirmatn-SemiBold.ttf') format('truetype'); font-weight: 600; font-style: normal; font-display: swap;}
+@font-face{font-family: 'Vazirmatn'; src: url('assets/font/Vazirmatn-Bold.woff2') format('woff2'), url('assets/font/Vazirmatn-Bold.ttf') format('truetype'); font-weight: 700; font-style: normal; font-display: swap;}
+@font-face{font-family: 'Vazirmatn'; src: url('assets/font/Vazirmatn-ExtraBold.woff2') format('woff2'), url('assets/font/Vazirmatn-ExtraBold.ttf') format('truetype'); font-weight: 800; font-style: normal; font-display: swap;}
+*{-webkit-tap-highlight-color: transparent; outline: none; box-sizing: border-box;}
+body{margin: 0; padding: 0; font-family: 'Vazirmatn', Tahoma, Arial, sans-serif; transition: background-color 0.4s ease, color 0.4s ease; min-height: 100dvh; padding-bottom: calc(110px + env(safe-area-inset-bottom));}
+:root{--transition-duration: 0.3s;}
+[data-theme="dark"]{--bg-color: #1C1C1C; --card-color: #2A2A2A; --text-color: #ffffff; --border-color: #3A3A3A; --shadow-color: rgba(0, 0, 0, 0.2); --card-border: 1px solid rgba(255, 255, 255, 0.05); --glass-bg: rgba(255, 255, 255, 0.06); --glass-border: rgba(255, 255, 255, 0.15); --glass-text: #ffffff; --skeleton-bg: #333333; --skeleton-shimmer: linear-gradient(90deg, #333333 25%, #444444 50%, #333333 75%); --highlight-border: #666666; --highlight-shadow: rgba(255, 255, 255, 0.05); --muted: #8d8d93; --live: #ff5a62; --lg-fg:#ffffff; --lg-fg-dim:rgba(255,255,255,.72); --lg-fill:rgba(255,255,255,.07); --lg-pill:rgba(255,255,255,.16); --lg-hi:rgba(255,255,255,.55); --lg-lo:rgba(255,255,255,.28); --lg-shadow:rgba(0,0,0,.45);}
+[data-theme="light"]{--bg-color: #F5F5F5; --card-color: #FFFFFF; --text-color: #000000; --border-color: #E0E0E0; --shadow-color: rgba(0, 0, 0, 0.1); --card-border: 1px solid rgba(0, 0, 0, 0.05); --glass-bg: rgba(0, 0, 0, 0.05); --glass-border: rgba(0, 0, 0, 0.1); --glass-text: #222222; --skeleton-bg: #E0E0E0; --skeleton-shimmer: linear-gradient(90deg, #E0E0E0 25%, #ECECEC 50%, #E0E0E0 75%); --highlight-border: #999999; --highlight-shadow: rgba(0, 0, 0, 0.05); --muted: #6c7078; --live: #e5333c; --lg-fg:#101114; --lg-fg-dim:rgba(16,17,20,.62); --lg-fill:rgba(255,255,255,.28); --lg-pill:rgba(255,255,255,.55); --lg-hi:rgba(255,255,255,.95); --lg-lo:rgba(255,255,255,.6); --lg-shadow:rgba(30,40,60,.22);}
+body{background-color: var(--bg-color); color: var(--text-color); transition: background-color var(--transition-duration), color var(--transition-duration);}
+.main-header{position: relative; display: flex; align-items: center; justify-content: space-between; padding: calc(18px + env(safe-area-inset-top)) 18px 14px; background: transparent; z-index: 100;}
+.main-header::after{content: ""; position: absolute; inset-inline: 44px; bottom: 0; height: 1px; background: var(--border-color);}
+.header-left, .header-center, .header-right{position: relative; z-index: 1; display: flex; align-items: center;}
+.header-center{flex-direction: column; align-items: center; text-align: center; gap: 2px;}
+.worldcup{width: 46px; height: 46px; object-fit: contain; display: block; filter: none; transition: filter var(--transition-duration);}
+.app-title{font-size: 18px; font-weight: 700; margin: 0; color: var(--text-color); letter-spacing: 2px; line-height: 1.2; transition: color var(--transition-duration);}
+.icon-btn{position: relative; isolation: isolate; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--border-color); background: var(--lg-fill); color: var(--text-color); display: grid; place-items: center; padding: 0; cursor: pointer; overflow: hidden; font-size: 19px; -webkit-backdrop-filter: blur(20px) saturate(1) brightness(1.06); backdrop-filter: blur(20px) saturate(1) brightness(1.06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .10), inset 2px 2px 1px -1px var(--lg-hi), inset -2px -2px 1px -1px var(--lg-lo), inset 0 -8px 12px -10px rgba(255, 255, 255, .18), inset 0 8px 12px -10px rgba(255, 255, 255, .22), 0 6px 16px -8px var(--lg-shadow); transition: transform .2s ease, box-shadow .25s, background-color .25s;}
+.icon-btn::after{content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; background: linear-gradient(140deg, rgba(255,255,255,.75), rgba(255,255,255,0) 32%, rgba(255,255,255,0) 68%, rgba(255,255,255,.5)); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; opacity: .8; pointer-events: none;}
+.icon-btn i{position: relative; z-index: 1; font-size: 19px;}
+.icon-btn:active{transform: scale(0.94);}
+.icon-btn:focus-visible{outline: 2px solid var(--text-color); outline-offset: 2px;}
+[data-theme="light"] .worldcup{filter: none;}
+[data-theme="light"] .app-title{text-shadow: none;}
+[data-theme="light"] .icon-btn{box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .10), inset 2px 2px 1px -1px var(--lg-hi), inset -2px -2px 1px -1px var(--lg-lo), inset 0 -8px 12px -10px rgba(255, 255, 255, .18), inset 0 8px 12px -10px rgba(255, 255, 255, .22);}
+.match-container{max-width: 800px; margin: 0 auto; padding: 15px;}
+.date-header{color: #888; font-size: 14px; margin: 20px 0 10px 10px; font-weight: 600;}
+.team-side{display: flex; align-items: center; gap: 10px; width: 35%;}
+.match-item .match-center{display: flex; flex-direction: column; align-items: center; justify-content: center; width: 30%; z-index: 2; text-align: center;}
+.skeleton-item{background-color: var(--card-color); border: var(--card-border); border-radius: 12px; padding: 15px 10px; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; min-height: 75px; pointer-events: none;}
+.skeleton-element{background: var(--skeleton-shimmer); background-size: 200% 100%; animation: skeleton-load 1.4s infinite linear; border-radius: 4px;}
+.skeleton-flag{width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0;}
+.skeleton-text{height: 14px; width: 60px;}
+.skeleton-center-text{height: 16px; width: 45px; margin-bottom: 6px;}
+.skeleton-sub-text{height: 10px; width: 55px;}
+@keyframes skeleton-load{0% { background-position: 200% 0; } 100% { background-position: -200% 0; }}
+.page{animation: pageIn .34s cubic-bezier(.2, .8, .2, 1) both; padding-bottom: 20px;}
+@media (prefers-reduced-motion: reduce){.page{animation: none;}}
+.page-head{margin: 30px 20px 18px;}
+.page-head h1{font-size: 24px; font-weight: 700; line-height: 1.3; margin: 0;}
+.page-head p{margin-top: 4px; font-size: 13.5px; color: var(--muted);}
+.card-list > * + *{border-top: 1px solid var(--border-color);}
+.set-row:focus-visible, .theme-tile:focus-visible, .icon-btn:focus-visible{outline: 2px solid var(--text-color); outline-offset: -2px;}
+.lg-nav{--lg-pad: 6px; position: fixed; z-index: 200; left: 0; right: 0; margin-inline: auto; bottom: calc(18px + env(safe-area-inset-bottom)); width: min(calc(100% - 64px), 340px); height: 68px; direction: ltr; border-radius: 999px; box-shadow: 0 14px 34px -8px var(--lg-shadow); touch-action: pan-y; user-select: none; -webkit-user-select: none;}
+.lg-glass, .lg-pill{position: absolute; border-radius: inherit; pointer-events: none; -webkit-backdrop-filter: blur(20px) saturate(1) brightness(1.06); backdrop-filter: blur(20px) saturate(1) brightness(1.06);}
+.lg-glass{inset: 0; background: var(--lg-fill); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .10), inset 2px 2px 1px -1px var(--lg-hi), inset -2px -2px 1px -1px var(--lg-lo), inset 0 -12px 18px -12px rgba(255, 255, 255, .18), inset 0 12px 18px -14px rgba(255, 255, 255, .22);}
+.lg-glass::after, .lg-pill::after{content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; background: linear-gradient(140deg, rgba(255, 255, 255, .75), rgba(255, 255, 255, 0) 32%, rgba(255, 255, 255, 0) 68%, rgba(255, 255, 255, .5)); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; opacity: .8;}
+.lg-pill{top: var(--lg-pad); left: 0; height: calc(100% - var(--lg-pad) * 2); width: var(--lg-iw, 100px); background: var(--lg-pill); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14), inset 2px 2px 2px -1px var(--lg-hi), inset -2px -2px 2px -1px var(--lg-lo), 0 6px 16px -6px var(--lg-shadow); transform: translateX(var(--lg-x, 0px)) scale(var(--lg-s, 1)); transition: transform .55s cubic-bezier(.3, 1.45, .5, 1), background .25s, box-shadow .25s; will-change: transform;}
+.lg-nav.no-anim .lg-pill{transition: none;}
+.lg-pill::before{content: ""; position: absolute; inset: 0; border-radius: inherit; background: radial-gradient(90% 140% at 30% 10%, rgba(255, 255, 255, .32), rgba(255, 255, 255, 0) 55%), radial-gradient(130% 130% at 78% 118%, rgba(255, 255, 255, .16), rgba(255, 255, 255, 0) 55%); opacity: 0; transition: opacity .35s ease; pointer-events: none;}
+.lg-nav.is-grab .lg-pill{--lg-s: 1.12; background: color-mix(in srgb, var(--lg-pill) 128%, transparent); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .24), inset 3px 3px 5px -2px rgba(255, 255, 255, .55), inset -3px -4px 7px -2px rgba(0, 0, 0, .16), inset 0 -12px 18px -12px rgba(255, 255, 255, .30), 0 10px 26px -10px var(--lg-shadow);}
+.lg-nav.is-grab .lg-pill::before{opacity: 1;}
+.lg-nav.is-grab .lg-pill::after{opacity: 1;}
+.lg-nav.is-drag .lg-pill{transition: background .25s, box-shadow .25s, transform .12s linear;}
+.lg-items{position: absolute; inset: var(--lg-pad); display: grid; grid-template-columns: repeat(3, 1fr);}
+.lg-item{appearance: none; background: none; border: 0; cursor: pointer; font: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--lg-fg-dim); transition: color .25s; border-radius: 999px; font-family: 'Vazirmatn', system-ui, -apple-system, sans-serif; font-size: 12px; font-weight: 500; letter-spacing: 0;}
+.lg-item svg{width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;}
+.lg-item[aria-current="page"]{color: var(--lg-fg);}
+.lg-item:focus-visible{outline: 2px solid var(--lg-fg); outline-offset: -3px;}
+@media (prefers-reduced-motion: reduce){.lg-pill{transition: none;}}
+.match-card .match-center{display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 80px; text-align: center;}
+@media (max-width: 380px){.match-card .match-center{min-width: 70px;}}
+@media (max-width: 480px){.worldcup{width: 38px; height: 38px;}.app-title{font-size: 16px;}.icon-btn{width: 40px; height: 40px;}.icon-btn i{font-size: 17px;}.team-side{width: 35%; gap: 6px;}}
+:root, [data-theme="dark"]{--live-green: #2ee26b; --live-score: #ffffff;}
+[data-theme="light"]{--live-green: #12a150; --live-score: #000000;}
+.match-item .match-center{position: relative; transform: translateY(-8px);}
+.match-item .match-center > .match-league{position: absolute; top: calc(100% + 5px); left: 50%; transform: translateX(-50%); max-width: 200%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0;}
+.match-item.is-live .match-center > .match-league{top: calc(100% + 19px);}
+.page[hidden]{display: block !important; content-visibility: hidden; contain-intrinsic-size: 0 0; height: 0; padding-top: 0; padding-bottom: 0; margin-top: 0; margin-bottom: 0; overflow: hidden; animation: none; pointer-events: none;}
+#page-settings .page-head{margin: 28px 4px 20px;}
+#page-settings .page-head h1{font-size: 30px; font-weight: 800; letter-spacing: -0.2px;}
+#page-settings .card-list > * + *{border-top: 0; position: relative;}
+#page-settings .card-list > * + *::before{content: ""; position: absolute; top: 0; inset-inline-start: 64px; inset-inline-end: 0; height: 1px; background: var(--border-color); opacity: .8;}
+.theme-icon .i-moon{display: none;}
+.theme-icon[data-icon="moon"] .i-sun{display: none;}
+.theme-icon[data-icon="moon"] .i-moon{display: block;}
+html:not(.css-ready) body > :not(.main-header):not(.lg-nav):not(#page-home):not(svg) { display: none; }
+html:not(.css-ready) #page-home > :not(#match-list) { display: none; }
+html[data-theme="light"]:not(.css-ready) .theme-icon .i-sun { display: none; }
+html[data-theme="light"]:not(.css-ready) .theme-icon .i-moon { display: block; }
+html.has-store .skeleton-static { display: none; }
+    </style>
+    <link rel="preload" href="style.css" as="style" onload="if (this.rel === 'preload') { this.rel = 'stylesheet'; } else { this.onload = null; window.__cssDone(); }" onerror="window.__cssDone()">
+    <noscript><link rel="stylesheet" href="style.css"></noscript>
+
+    <script defer src="script.js"></script>
 </head>
 <body>
 
@@ -49,9 +155,22 @@
         </div>
 
         <div class="header-right">
-            <button class="icon-btn" id="theme-toggle" aria-label="تغییر تم">
-                <i class="ico theme-icon" data-icon="sun"><svg class="i-sun" viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true" focusable="false" fill="currentColor" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="12" cy="12" r="4.6" stroke="none"/><path fill="none" d="M12 2.2v1.6M12 20.2v1.6M5.1 5.1l1.1 1.1M17.8 17.8l1.1 1.1M2.2 12h1.6M20.2 12h1.6M5.1 18.9l1.1-1.1M17.8 6.2l1.1-1.1"/></svg><svg class="i-moon" viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true" focusable="false" fill="currentColor"><path d="M20.6 14.6A8.7 8.7 0 0 1 9.4 3.4a.6.6 0 0 0-.8-.7A9.6 9.6 0 1 0 21.3 15.4a.6.6 0 0 0-.7-.8z"/></svg></i>
+            <button class="icon-btn" id="search-open" aria-label="جستجوی تیم" aria-controls="search-bar">
+                <i class="ico"><svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="10.8" cy="10.8" r="6.6"/><path d="m16 16 4.6 4.6"/></svg></i>
             </button>
+        </div>
+
+        <!-- نوار جستجو: با زدن دکمه‌ی جستجو جای هدر را می‌گیرد -->
+        <div class="search-bar" id="search-bar" role="search" hidden>
+            <div class="search-row">
+                <label class="search-field">
+                    <svg class="search-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.6"/><path d="m16 16 4.6 4.6"/></svg>
+                    <input id="search-input" type="search" inputmode="search" enterkeyhint="search" placeholder="اسم تیم یا لیگ را بنویسید" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="جستجوی تیم یا لیگ">
+                    <button type="button" class="search-clear" id="search-clear" aria-label="پاک کردن" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
+                </label>
+                <button type="button" class="search-cancel" id="search-close">انصراف</button>
+            </div>
+            <div class="search-recent" id="search-recent" hidden></div>
         </div>
     </header>
 
@@ -85,7 +204,7 @@
             </div>
         </div>
 
-        <main id="match-list" class="match-container"></main>
+        <main id="match-list" class="match-container"><div class="skeleton-static"><div class="date-header skeleton-element" style="width: 100px; height: 16px; margin-bottom: 15px;"></div><div class="skeleton-item"><div class="team-side" style="justify-content: flex-end;"><div class="skeleton-element skeleton-text"></div><div class="skeleton-element skeleton-flag"></div></div><div class="match-center"><div class="skeleton-element skeleton-center-text"></div><div class="skeleton-element skeleton-sub-text"></div></div><div class="team-side" style="justify-content: flex-start;"><div class="skeleton-element skeleton-flag"></div><div class="skeleton-element skeleton-text"></div></div></div><div class="skeleton-item"><div class="team-side" style="justify-content: flex-end;"><div class="skeleton-element skeleton-text"></div><div class="skeleton-element skeleton-flag"></div></div><div class="match-center"><div class="skeleton-element skeleton-center-text"></div><div class="skeleton-element skeleton-sub-text"></div></div><div class="team-side" style="justify-content: flex-start;"><div class="skeleton-element skeleton-flag"></div><div class="skeleton-element skeleton-text"></div></div></div><div class="skeleton-item"><div class="team-side" style="justify-content: flex-end;"><div class="skeleton-element skeleton-text"></div><div class="skeleton-element skeleton-flag"></div></div><div class="match-center"><div class="skeleton-element skeleton-center-text"></div><div class="skeleton-element skeleton-sub-text"></div></div><div class="team-side" style="justify-content: flex-start;"><div class="skeleton-element skeleton-flag"></div><div class="skeleton-element skeleton-text"></div></div></div></div></main>
     </div>
 
     <!-- ================= Page: Matchday ================= -->
@@ -237,6 +356,5 @@
 
     <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs id="lg-defs"></defs></svg>
 
-    <script src="script.js"></script>
 </body>
 </html>
