@@ -339,18 +339,6 @@
   {
     "date": "2026-12-09",
     "time": "23:30",
-    "team1": "رئال مادرید",
-    "team1Image": "assets/logo/laliga/real-madrid.png",
-    "team2": "آرسنال",
-    "team2Image": "assets/logo/premier-league/arsenal.png",
-    "league": "لیگ قهرمانان اروپا",
-    "isClub": true,
-    "countdown": true,
-    "notify": true
-  },
-  {
-    "date": "2026-12-09",
-    "time": "23:30",
     "team1": "آیندهوون",
     "team1Image": "assets/logo/no-image.png",
     "team2": "اتلتیکو مادرید",
@@ -393,11 +381,35 @@
   {
     "date": "2026-12-09",
     "time": "23:30",
+    "team1": "رئال مادرید",
+    "team1Image": "assets/logo/laliga/real-madrid.png",
+    "team2": "آرسنال",
+    "team2Image": "assets/logo/premier-league/arsenal.png",
+    "league": "لیگ قهرمانان اروپا",
+    "isClub": true,
+    "countdown": true,
+    "notify": true
+  },
+  {
+    "date": "2026-12-09",
+    "time": "23:30",
     "team1": "فنرباغچه",
     "team1Image": "assets/logo/other/fenerbahce.png",
     "team2": "لاسک لینز",
     "team2Image": "assets/logo/no-image.png",
     "league": "لیگ قهرمانان اروپا",
     "isClub": true
+  },
+  {
+    "date": "2026-12-23",
+    "time": "19:30",
+    "team1": "الاهلی عربستان",
+    "team1Image": "assets/logo/saudi-pro-league/al-ahli.png",
+    "team2": "النصر",
+    "team2Image": "assets/logo/saudi-pro-league/al-nassr.png",
+    "league": "فینال سوپرکاپ عربستان",
+    "isClub": true,
+    "countdown": true,
+    "notify": true
   }
 ]
