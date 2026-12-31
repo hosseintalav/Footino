@@ -45,10 +45,10 @@ function toast(msg) {
     toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
 }
 
-// --- جابه‌جایی بین صفحات (خانه / روز بازی / تنظیمات) ---
+// --- جابه‌جایی بین صفحات (خانه / خبر / تنظیمات) ---
 const pages = {
     home: document.getElementById('page-home'),
-    matchday: document.getElementById('page-matchday'),
+    news: document.getElementById('page-news'),
     settings: document.getElementById('page-settings')
 };
 
@@ -57,7 +57,41 @@ function showTab(tab) {
         if (pages[k]) pages[k].hidden = (k !== tab);
     }
     if (window.scrollY !== 0) window.scrollTo(0, 0);
+    // تب فعلی روی body ثبت می‌شود (مثلاً خط زیر هدر فقط در صفحه‌ی اصلی پنهان است)
+    document.body.dataset.tab = tab;
+    saveTabInUrl(tab);
+    // نوار روزها وقتی صفحه‌ی اصلی پنهان بوده نتوانسته وسط‌چین شود
+    if (tab === 'home') requestAnimationFrame(() => scrollStripToSelected(false));
+    // بقیه‌ی بخش‌ها (مثل news.js) از عوض شدن تب باخبر می‌شوند
+    document.dispatchEvent(new CustomEvent('footino:tab', { detail: { tab } }));
 }
+
+// --- ماندن در همان صفحه بعد از رفرش ---
+// صفحه‌ی فعلی در آدرس نگه داشته می‌شود (مثل index.html#news)؛ صفحه‌ی اصلی بدون # است.
+// از replaceState استفاده می‌شود تا دکمه‌ی برگشت مرورگر رفتار قبلی‌اش را حفظ کند.
+function saveTabInUrl(tab) {
+    const hash = tab === 'home' ? '' : '#' + tab;
+    if (location.hash === hash) return;
+    try {
+        history.replaceState(history.state, '', location.pathname + location.search + hash);
+    } catch (e) {}
+}
+
+// هنگام باز شدن سایت: اگر آدرس صفحه‌ای را مشخص کرده، همان صفحه نمایش داده می‌شود.
+// این کار قبل از ساخته شدن نوبار انجام می‌شود تا نوبار از همان اول روی تب درست باشد.
+(function restoreTabFromUrl() {
+    const tab = location.hash.slice(1);
+    if (!pages[tab] || tab === 'home') return;
+
+    for (const k in pages) {
+        if (pages[k]) pages[k].hidden = (k !== tab);
+    }
+    document.body.dataset.tab = tab;
+    document.querySelectorAll('.lg-item').forEach(item => {
+        if (item.dataset.tab === tab) item.setAttribute('aria-current', 'page');
+        else item.removeAttribute('aria-current');
+    });
+})();
 
 // --- ۱. توابع مربوط به تاریخ و زمان ---
 function getDateString(date) {
@@ -580,8 +614,8 @@ function fbSaveStore() {
             const keep = new Set(fbRangeTabs());
             const list = [];
             for (const [id, v] of fbMatches) {
-                if (!keep.has(v.tab)) continue;
-                list.push([id, { raw: fbSlimRaw(v.raw), tab: v.tab, league: v.league, leagueEn: v.leagueEn }]);
+                if (!keep.has(v.tab) || v.extra) continue;   // بازی‌های گرفته‌شده برای جستجو فقط در حافظه‌ی موقت
+                list.push([id, { raw: fbSlimRaw(v.raw), tab: v.tab, league: v.league, leagueEn: v.leagueEn, rank: v.rank }]);
             }
             const tabs = {};
             keep.forEach(t => { if (fbTabFetchedAt[t]) tabs[t] = fbTabFetchedAt[t]; });
@@ -698,7 +732,15 @@ function fbRangeTabs() {
     return tabs;
 }
 
-async function fbFetchTab(tabId) {
+// درخواست تکراری برای روزی که در حال دریافت است ساخته نمی‌شود
+const fbInflight = new Map();
+function fbFetchTab(tabId) {
+    if (fbInflight.has(tabId)) return fbInflight.get(tabId);
+    const p = fbFetchTabRaw(tabId).finally(() => fbInflight.delete(tabId));
+    fbInflight.set(tabId, p);
+    return p;
+}
+async function fbFetchTabRaw(tabId) {
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timer = ctrl ? setTimeout(() => ctrl.abort(), FB_FETCH_TIMEOUT_MS) : null;
     try {
@@ -710,24 +752,24 @@ async function fbFetchTab(tabId) {
             throw new Error('bad payload');
         }
         const list = [];
-        json.data.competition_matches.forEach(comp => {
+        json.data.competition_matches.forEach((comp, compRank) => {
             (comp.matches || []).forEach(m => {
                 if (!m || !m.match_id || !m.home_team || !m.away_team || !m.timestamp) return;
                 const league = (comp.name_fa || (m.competition && m.competition.name_fa) || '').trim();
                 const leagueEn = (comp.name_en || '').trim();
-                list.push({ raw: m, league, leagueEn });
+                list.push({ raw: m, league, leagueEn, rank: compRank });
             });
         });
         // جایگزینی داده‌های قبلی همین روز — ولی اگر پاسخ سرور قدیمی‌تر از داده‌ی فعلی بود، داده‌ی فعلی می‌ماند
         const fresh = new Set(list.map(x => x.raw.match_id));
         for (const [id, v] of fbMatches) {
-            if (v.tab === tabId && !fresh.has(id)) { fbMatches.delete(id); fbDirty = true; }
+            if (v.tab === tabId && !v.extra && !fresh.has(id)) { fbMatches.delete(id); fbDirty = true; }
         }
         const bucket = Math.floor(Date.now() / 15000);
         list.forEach(x => {
             const prev = fbMatches.get(x.raw.match_id);
             if (prev && prev.raw && prev.raw.timestamp === x.raw.timestamp && fbIsOlder(x.raw, prev.raw)) {
-                prev.tab = tabId; prev.league = x.league; prev.leagueEn = x.leagueEn;
+                prev.tab = tabId; prev.league = x.league; prev.leagueEn = x.leagueEn; prev.rank = x.rank; delete prev.extra;
                 // شروع/پایان هیچ‌وقت به عقب برنمی‌گردد (پاسخ قدیمی سرور)
                 const flagsBack = (prev.raw.match_ended === true && x.raw.match_ended !== true) ||
                                   (prev.raw.match_started === true && x.raw.match_started !== true);
@@ -735,7 +777,7 @@ async function fbFetchTab(tabId) {
                 // کم شدن گل (رد شدن گل با VAR): اگر در دو دریافت جداگانه تکرار شد، پذیرفته می‌شود
                 const sig = fbScoreSig(x.raw);
                 if (prev.pendSig === sig && prev.pendBucket !== bucket) {
-                    fbMatches.set(x.raw.match_id, { raw: x.raw, tab: tabId, league: x.league, leagueEn: x.leagueEn });
+                    fbMatches.set(x.raw.match_id, { raw: x.raw, tab: tabId, league: x.league, leagueEn: x.leagueEn, rank: x.rank });
                     fbDirty = true;
                 } else if (prev.pendSig !== sig) {
                     prev.pendSig = sig; prev.pendBucket = bucket;
@@ -744,7 +786,7 @@ async function fbFetchTab(tabId) {
             }
             if (!prev || fbScoreSig(prev.raw) !== fbScoreSig(x.raw) || prev.raw.status !== x.raw.status ||
                 prev.raw.timestamp !== x.raw.timestamp || prev.tab !== tabId) fbDirty = true;
-            fbMatches.set(x.raw.match_id, { raw: x.raw, tab: tabId, league: x.league, leagueEn: x.leagueEn });
+            fbMatches.set(x.raw.match_id, { raw: x.raw, tab: tabId, league: x.league, leagueEn: x.leagueEn, rank: x.rank });
         });
         fbTabFetchedAt[tabId] = Date.now();
         fbSaveStore();
@@ -831,6 +873,11 @@ function autoMatchFromFb(entry) {
         leagueEn: entry.leagueEn || '',
         isClub: !national,
         auto: true,
+        rank: entry.rank,
+        k1: fbTeamKey(raw.home_team, national),
+        k2: fbTeamKey(raw.away_team, national),
+        id1: Number(raw.home_team && raw.home_team.team_id) || 0,
+        id2: Number(raw.away_team && raw.away_team.team_id) || 0,
         fb: buildFbInfo(raw, false)
     };
 }
@@ -886,23 +933,20 @@ function rebuildAllMatches() {
             m.team1En = t1.name_en || '';
             m.team2En = t2.name_en || '';
             m.leagueEn = best.leagueEn || '';
+            m.rank = best.rank;
+            m.k1 = fbTeamKey(t1, best.national); m.k2 = fbTeamKey(t2, best.national);
+            m.id1 = Number(t1.team_id) || 0; m.id2 = Number(t2.team_id) || 0;
         }
+        if (!m.k1) { m.k1 = k1; m.k2 = k2; }
         return m;
     });
 
-    // بازی‌های خودکار: هر بازی‌ای که حداقل یک تیم پشتیبانی‌شده دارد
-    const minDay = new Date(); minDay.setHours(0, 0, 0, 0); minDay.setDate(minDay.getDate() - FB_RANGE_BEFORE);
-    const maxDay = new Date(); maxDay.setHours(0, 0, 0, 0); maxDay.setDate(maxDay.getDate() + FB_RANGE_AFTER);
-    const minStr = getDateString(minDay), maxStr = getDateString(maxDay);
-
+    // بازی‌های خودکار: همه‌ی بازی‌های فوتبالی، بدون محدودیت تیم و بازه‌ی روز
     candidates.forEach(entry => {
         if (used.has(entry.raw.match_id)) return;
-        // همه‌ی بازی‌های ملی + لیگ برتر خلیج فارس و جام حذفی + هر بازی باشگاهی که حداقل یک تیم پشتیبانی‌شده دارد
-        if (!entry.national && !fbInvolvesSupported(entry.raw) && !isIranCompetition(entry)) return;
         // بازی‌هایی که هنوز تیم‌هایشان مشخص نیست (نامشخص/TBC) نمایش داده نشوند
         if (/^tbc$|^tba$/i.test(String(entry.raw.home_team.name_en || '').trim()) && /^tbc$|^tba$/i.test(String(entry.raw.away_team.name_en || '').trim())) return;
         const am = autoMatchFromFb(entry);
-        if (am.date < minStr || am.date > maxStr) return;
         used.add(entry.raw.match_id);
         merged.push(am);
     });
@@ -1034,7 +1078,7 @@ function scheduleLogoPreload() {
         const today = new Date();
         const tomorrow = new Date(today);
         tomorrow.setDate(today.getDate() + 1);
-        const days = new Set([getDateString(today), getDateString(tomorrow)]);
+        const days = new Set([getDateString(today), getDateString(tomorrow), mdSelectedDateStr]);
         const queue = [];
         (allMatches || []).forEach(m => {
             if (!days.has(m.date)) return;
@@ -1052,7 +1096,7 @@ function scheduleLogoPreload() {
             if (i >= queue.length) return;
             const src = queue[i++];
             const im = new Image();
-            im.crossOrigin = 'anonymous';   // مثل تگ img کارت‌ها
+            // بدون crossOrigin، دقیقاً مثل تگ img کارت‌های صفحه‌ی اصلی؛ وگرنه هر لوگو دو بار دانلود می‌شد
             im.decoding = 'async';
             im.onload = im.onerror = next;
             im.src = src;
@@ -1122,6 +1166,20 @@ async function loadMatches() {
     const fbP = afterFirstPaint
         .then(() => fbFetchTabs([...firstTabs]))
         .catch(err => { console.error('footballi:', err); return 0; });
+
+    // اولین بازدید (بدون حافظه): برنامه‌ی matches.json همان لحظه که رسید نمایش داده می‌شود، منتظر فوتبالی نمی‌ماند
+    if (!restored) {
+        manualP.then(r => {
+            if (r.ok && manualMatches.length && !fbLoadedOnce) { fbDirty = false; rebuildAllMatches(); refreshViews(); }
+        });
+    }
+    // اگر دریافت اول ناموفق بود، چند ثانیه بعد یک بار دیگر (نه ۲۵ ثانیه بعد)
+    fbP.then(ok => {
+        if (ok) return;
+        setTimeout(() => {
+            fbFetchTabs([...firstTabs]).then(n => { if (n) onMatchDataUpdated(); }).catch(() => {});
+        }, 3000);
+    });
 
     let fbOk = 0;
     const manualRes = await manualP;
@@ -1193,20 +1251,17 @@ async function loadMatches() {
 function onNewDay() {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    mdStripDates = [];
-    for (let i = -2; i <= 3; i++) {
-        const d = new Date(today);
-        d.setDate(today.getDate() + i);
-        mdStripDates.push(d);
-    }
     // اگر کاربر روی «امروز» بود، بعد از نیمه‌شب به امروزِ جدید می‌رود
     const prevDay = new Date(today);
     prevDay.setDate(today.getDate() - 1);
-    if (mdSelectedDateStr === toDateStr(prevDay) || !mdStripDates.some(d => toDateStr(d) === mdSelectedDateStr)) {
+    if (mdSelectedDateStr === toDateStr(prevDay) || !mdSelectedDateStr) {
         mdSelectedDate = today;
         mdSelectedDateStr = toDateStr(today);
     }
+    mdStripDates = buildStripDates(today);
+    if (!mdStripDates.some(d => toDateStr(d) === mdSelectedDateStr)) mdStripDates = buildStripDates(mdSelectedDate);
     buildDateStrip();
+    scrollStripToSelected(false);
     fbDirty = false;
     rebuildAllMatches();
     renderAllMatches();
@@ -1288,7 +1343,8 @@ function buildHomeMatchItem(match, nowMs, prio) {
     }
 
     const isClubClass = match.isClub ? 'is-club' : '';
-    const imgPrio = prio ? ` fetchpriority="${prio}"` : '';
+    // کارت‌های بالای صفحه با اولویت بالا؛ بقیه فقط وقتی به صفحه نزدیک شدند لود می‌شوند
+    const imgPrio = prio ? ` fetchpriority="${prio}"` : ' loading="lazy" decoding="async"';
 
     // لوگوی مناسب تم فعلی برای هر تیم
     const team1Logo = getTeamLogo(match.team1Image);
@@ -1319,68 +1375,126 @@ function buildHomeMatchItem(match, nowMs, prio) {
     return div;
 }
 
+// --- برنامه‌ی هر روز در صفحه‌ی اصلی: روزهای خارج از بازه‌ی ذخیره‌شده همان لحظه از فوتبالی گرفته می‌شوند ---
+// فقط در حافظه‌ی موقت (fbSaveStore فقط روزهای بازه را ذخیره می‌کند، پس حجم کش زیاد نمی‌شود)
+const dayTabState = new Map();   // tab → 'loading' | 'failed'
+function dayTabOf(dateStr) { return String(dateStr || '').replace(/-/g, ''); }
+function fbFetchExtraTab(tab) {
+    if (dayTabState.get(tab) === 'loading') return dayTabState.get('p' + tab);
+    dayTabState.set(tab, 'loading');
+    const pr = fbFetchTab(tab).then(() => {
+        dayTabState.delete(tab);
+        fbLoadedOnce = true;
+        return true;
+    }, err => {
+        dayTabState.set(tab, 'failed');
+        console.warn('footballi tab failed:', tab, err);
+        return false;
+    }).then(ok => { dayTabState.delete('p' + tab); return ok; });
+    dayTabState.set('p' + tab, pr);
+    return pr;
+}
+// وضعیت داده‌ی یک روز: ready | loading | failed
+function dayDataState(dateStr) {
+    const tab = dayTabOf(dateStr);
+    if (fbTabFetchedAt[tab]) return 'ready';
+    const st = dayTabState.get(tab);
+    if (st === 'loading' || fbInflight.has(tab)) return 'loading';
+    if (st === 'failed') return 'failed';
+    return 'missing';
+}
+function ensureDayData(dateStr) {
+    const tab = dayTabOf(dateStr);
+    if (!/^\d{8}$/.test(tab) || fbTabFetchedAt[tab] || dayTabState.get(tab) === 'loading') return;
+    if (fbInflight.has(tab)) {   // همین حالا در حال دریافت است (مثلاً بارگذاری اول)
+        fbInflight.get(tab).catch(() => {}).then(() => {
+            if (fbDirty) { fbDirty = false; rebuildAllMatches(); }
+            if (!fbTabFetchedAt[tab]) dayTabState.set(tab, 'failed');
+            refreshViews();
+        });
+        return;
+    }
+    fbFetchExtraTab(tab).then(() => {
+        if (fbDirty) { fbDirty = false; rebuildAllMatches(); }
+        refreshViews();
+        if (searchKey) renderSearchResults(true);
+    });
+}
+
+function homeSkeletonHTML(n) {
+    const item = `<div class="skeleton-item"><div class="team-side" style="justify-content: flex-end;"><div class="skeleton-element skeleton-text"></div><div class="skeleton-element skeleton-flag"></div></div><div class="match-center"><div class="skeleton-element skeleton-center-text"></div><div class="skeleton-element skeleton-sub-text"></div></div><div class="team-side" style="justify-content: flex-start;"><div class="skeleton-element skeleton-flag"></div><div class="skeleton-element skeleton-text"></div></div></div>`;
+    return `<div class="skeleton-static home-day-skel"><div class="skeleton-element home-league-skel"></div>${item.repeat(n || 3)}</div>`;
+}
+
 function renderAllMatches(force) {
     // وقتی کاربر در حال جستجوست، نتایج جستجو به‌جای لیست کامل رسم می‌شود
     if (searchKey) { renderSearchResults(force); return; }
-    // فقط وقتی چیزی واقعاً تغییر کرده دوباره رسم شود (لوگوها هر ۱۰ ثانیه دوباره بارگذاری نشوند و چشمک نزنند)
-    {
-        const nowMs0 = Date.now();
-        const sig = getDefaultLogo() + '|' + getDateString(new Date()) + '|' + (allMatches || []).map(m => {
-            const f = m.fb || {};
-            return [getMatchId(m), getMatchState(m, nowMs0), f.s1, f.s2, f.p1, f.p2, m.team1Image, m.team2Image, m.date, m.time].join('~');
-        }).join('#');
-        if (!force && sig === homeLastSignature && matchListContainer.childElementCount > 0) return;
-        homeLastSignature = sig;
-    }
-    matchListContainer.innerHTML = '';
-    const now = new Date();
-    const defaultLogo = getDefaultLogo();
+    const nowMs = Date.now();
+    const todayStr = getDateString(new Date());
+    const dayStr = mdSelectedDateStr || todayStr;
 
-    const nowMs = now.getTime();
-    const todayStr = getDateString(now);
-    // بازی تمام‌شده با نتیجه‌اش می‌ماند تا وقتی همه‌ی بازی‌های آن روز تمام شوند؛
-    // وقتی هیچ بازی آینده یا زنده‌ای در آن روز نماند، کل آن روز از خانه حذف می‌شود
-    const activeDays = new Set();
-    const validMatches = allMatches.filter(match => {
-        const start = getMatchDateTime(match).getTime();
-        if (isNaN(start)) return false;
-        const state = getMatchState(match, nowMs);
-        if (state === 'upcoming' || state === 'live') activeDays.add(match.date);
-        return true;
+    // بازی‌های زنده‌ی روز قبل (بازی دیروقتی که از نیمه‌شب گذشته) تا پایانشان در «امروز» هم می‌مانند
+    const dayMatches = (allMatches || []).filter(m => {
+        if (isNaN(getMatchDateTime(m).getTime())) return false;
+        return m.date === dayStr || (dayStr === todayStr && m.date < todayStr && getMatchState(m, nowMs) === 'live');
     });
-    const filteredMatches = validMatches.filter(match => activeDays.has(match.date));
 
-    if (filteredMatches.length === 0) {
+    let dstate = dayDataState(dayStr);
+    if (dstate === 'missing') { ensureDayData(dayStr); dstate = dayDataState(dayStr); }
+    const loading = !dayMatches.length && (dstate === 'loading' || dstate === 'missing');
+    const failed = !dayMatches.length && dstate === 'failed';
+
+    // فقط وقتی چیزی واقعاً تغییر کرده دوباره رسم شود (لوگوها چشمک نزنند)
+    const sig = dayStr + '|' + (loading ? 'L' : failed ? 'F' : '') + '|' + getDefaultLogo() + '|' + todayStr + '|' + dayMatches.map(m => {
+        const f = m.fb || {};
+        return [getMatchId(m), getMatchState(m, nowMs), f.s1, f.s2, f.p1, f.p2, m.team1Image, m.team2Image, m.date, m.time, m.league].join('~');
+    }).join('#');
+    if (!force && sig === homeLastSignature && matchListContainer.childElementCount > 0) return;
+    homeLastSignature = sig;
+
+    if (loading) { matchListContainer.innerHTML = homeSkeletonHTML(4); return; }
+    if (!dayMatches.length) {
         matchListContainer.innerHTML = `
-            <div class="empty-state">
-                <p class="empty-state-text">فعلاً مسابقه‌ای نیست، به‌زودی برگرد!</p>
-                <img class="empty-state-icon" src="assets/no-match-logo.webp" alt="بدون مسابقه">
-            </div>
-        `;
+            <div class="md-empty">
+                <svg viewBox="0 0 24 24">
+                    <circle cx="12" cy="12" r="9"/>
+                    <path d="M12 7.3l2.8 2-1 3.4h-3.6l-1-3.4z"/>
+                    <path d="M12 3.5V7.3M20.4 10.5l-3.6 1.2M17.1 18.8l-2.3-3.5M6.9 18.8l2.3-3.5M3.6 10.5l3.6 1.2"/>
+                </svg>
+                <div class="md-empty-title">${failed ? 'برنامه‌ی این روز دریافت نشد' : 'مسابقه‌ای در این روز نیست'}</div>
+                <div class="md-empty-sub">${failed ? 'اتصال را بررسی کنید و دوباره روی همین روز بزنید.' : 'روز دیگری را انتخاب کنید.'}</div>
+            </div>`;
         return;
     }
 
-    filteredMatches.sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
-
-    const groupedMatches = {};
-    filteredMatches.forEach(match => {
-        if (!groupedMatches[match.date]) groupedMatches[match.date] = [];
-        groupedMatches[match.date].push(match);
+    // گروه‌بندی بر اساس لیگ؛ ترتیب لیگ‌ها مثل فوتبالی، بعد ساعت اولین بازی
+    const groups = [];
+    const byLeague = new Map();
+    dayMatches.forEach(m => {
+        const key = (m.league && String(m.league).trim()) || 'سایر مسابقات';
+        let g = byLeague.get(key);
+        if (!g) { g = { league: key, matches: [], rank: Infinity, first: Infinity }; byLeague.set(key, g); groups.push(g); }
+        g.matches.push(m);
+        if (Number.isFinite(m.rank)) g.rank = Math.min(g.rank, m.rank);
+        g.first = Math.min(g.first, getMatchDateTime(m).getTime());
     });
+    groups.forEach(g => g.matches.sort((a, b) => (getMatchDateTime(a) - getMatchDateTime(b)) || String(a.team1).localeCompare(String(b.team1))));
+    // لیگ‌هایی که بازی مهم (شمارش معکوس) دارند اول
+    groups.forEach(g => { g.top = g.matches.some(m => m.countdown === true || m.important === true) ? 0 : 1; });
+    groups.sort((a, b) => (a.top - b.top) || (a.rank - b.rank) || (a.first - b.first));
 
     const frag = document.createDocumentFragment();
     let homeIdx = 0;
-    for (const [date, matches] of Object.entries(groupedMatches)) {
-        const dateHeader = document.createElement('div');
-        dateHeader.className = 'date-header';
-        dateHeader.textContent = getPersianDateLabel(date);
-        frag.appendChild(dateHeader);
-
-        matches.forEach(match => {
-            frag.appendChild(buildHomeMatchItem(match, nowMs, homeIdx++ < HOME_HIGH_PRIO_CARDS ? 'high' : ''));
+    groups.forEach(g => {
+        const sec = document.createElement('section');
+        sec.className = 'md-league-group home-league-group';
+        sec.innerHTML = `<h3 class="md-league-head"><span class="md-league-name">${g.league}</span></h3>`;
+        g.matches.forEach(match => {
+            sec.appendChild(buildHomeMatchItem(match, nowMs, homeIdx++ < HOME_HIGH_PRIO_CARDS ? 'high' : ''));
         });
-    }
-    matchListContainer.appendChild(frag);
+        frag.appendChild(sec);
+    });
+    matchListContainer.replaceChildren(frag);
     markCachedLogos(matchListContainer);
 }
 
@@ -1524,6 +1638,13 @@ function initCountdown(force) {
 // --- تابع مدیریت کلیک روی بنر شمارش معکوس ---
 function handleCountdownClick() {
     if (currentCountdownMatchId && !isHighlighting) {
+        const target = (allMatches || []).find(m => getMatchId(m) === currentCountdownMatchId);
+        if (target && target.date && target.date !== mdSelectedDateStr) {
+            const d = new Date(target.date + 'T12:00:00');
+            if (!isNaN(d)) selectMatchdayDate(d);
+            setTimeout(() => scrollToMatchCard(currentCountdownMatchId), 420);
+            return;
+        }
         const cardExists = document.querySelector(`.match-item[data-match-id="${currentCountdownMatchId}"]`);
         if (!cardExists) {
             renderAllMatches();
@@ -1543,18 +1664,43 @@ let mdSelectedDate = null;
 let mdSelectedDateStr = '';
 let mdStripDates = [];
 
+// نوار روزها در صفحه‌ی اصلی: سه روز قبل تا هفت روز بعد
+const HOME_STRIP_BEFORE = 3;
+const HOME_STRIP_AFTER = 7;
+function buildStripDates(center) {
+    const out = [];
+    for (let i = -HOME_STRIP_BEFORE; i <= HOME_STRIP_AFTER; i++) {
+        const d = new Date(center);
+        d.setDate(center.getDate() + i);
+        out.push(d);
+    }
+    return out;
+}
+// روز انتخاب‌شده را وسط نوار می‌آورد.
+// فاصله‌ی مرکز دکمه تا مرکز نوار حساب می‌شود و نوار همان‌قدر اسکرول می‌کند.
+// (با getBoundingClientRect در چیدمان راست‌به‌چپ هم درست کار می‌کند.)
+// اگر روز به ابتدا یا انتهای نوار نزدیک باشد، مرورگر خودش اسکرول را محدود می‌کند و فضای خالی ساخته نمی‌شود.
+function scrollStripToSelected(smooth) {
+    const box = document.getElementById('md-dates');
+    const btn = box && box.querySelector('.md-day[aria-pressed="true"]');
+    if (!btn) return;
+
+    const boxRect = box.getBoundingClientRect();
+    const btnRect = btn.getBoundingClientRect();
+    if (!boxRect.width) return;   // نوار دیده نمی‌شود (صفحه‌ی دیگری باز است)
+
+    const boxCenter = boxRect.left + boxRect.width / 2;
+    const btnCenter = btnRect.left + btnRect.width / 2;
+    box.scrollBy({ left: btnCenter - boxCenter, behavior: smooth ? 'smooth' : 'auto' });
+}
+
 function initMatchday() {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     mdSelectedDate = today;
     mdSelectedDateStr = toDateStr(today);
 
-    mdStripDates = [];
-    for (let i = -2; i <= 3; i++) {
-        const d = new Date(today);
-        d.setDate(today.getDate() + i);
-        mdStripDates.push(d);
-    }
+    mdStripDates = buildStripDates(today);
 
     // کلیک روی روزهای نوار تاریخ
     const datesBox = document.getElementById('md-dates');
@@ -1571,7 +1717,11 @@ function initMatchday() {
     }
 
     buildDateStrip();
-    renderMatchday();
+    requestAnimationFrame(() => scrollStripToSelected(false));
+    // بعد از لود فونت، عرض دکمه‌ها عوض می‌شود؛ دوباره وسط‌چین شود
+    if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => scrollStripToSelected(false));
+    }
 }
 
 function buildDateStrip() {
@@ -1590,23 +1740,21 @@ function buildDateStrip() {
     tomorrow.setDate(today.getDate() + 1);
     const tomorrowStr = toDateStr(tomorrow);
 
-    const faDay = new Intl.DateTimeFormat('fa-IR', { weekday: 'short' });
-    const faNum = new Intl.DateTimeFormat('fa-IR', { day: 'numeric' });
+    // برچسب روزهای دیگر، مثل: «شنبه، ۱۲ دی»
+    const faWeekday = new Intl.DateTimeFormat('fa-IR', { weekday: 'long' });
+    const faDayMonth = new Intl.DateTimeFormat('fa-IR', { day: 'numeric', month: 'long' });
 
-    box.innerHTML = mdStripDates.map(d => {
-        const ds = toDateStr(d);
-        const isToday = ds === todayStr;
-        const isSelected = ds === mdSelectedDateStr;
-        // برچسب ویژه برای دیروز / امروز / فردا
-        let name = faDay.format(d);
-        if (ds === yesterdayStr) name = 'دیروز';
-        else if (ds === todayStr) name = 'امروز';
-        else if (ds === tomorrowStr) name = 'فردا';
-        const isNamed = (ds === yesterdayStr || ds === todayStr || ds === tomorrowStr);
-        return `<button type="button" class="md-day ${isToday ? 'is-today' : ''}" data-date="${ds}" aria-pressed="${isSelected}">
-            <span class="md-day-name ${isNamed ? 'is-named' : ''}">${name}</span>
-            <span class="md-day-num">${faNum.format(d)}</span>
-        </button>`;
+    function dayLabel(date, dateStr) {
+        if (dateStr === yesterdayStr) return 'دیروز';
+        if (dateStr === todayStr) return 'امروز';
+        if (dateStr === tomorrowStr) return 'فردا';
+        return faWeekday.format(date) + '، ' + faDayMonth.format(date);
+    }
+
+    box.innerHTML = mdStripDates.map(date => {
+        const dateStr = toDateStr(date);
+        const isSelected = dateStr === mdSelectedDateStr;
+        return `<button type="button" class="md-day" data-date="${dateStr}" aria-pressed="${isSelected}">${dayLabel(date, dateStr)}</button>`;
     }).join('');
 }
 
@@ -1624,21 +1772,22 @@ function selectMatchdayDate(d) {
 
     const inStrip = mdStripDates.some(sd => toDateStr(sd) === mdSelectedDateStr);
     if (!inStrip) {
-        mdStripDates = [];
-        for (let i = -2; i <= 3; i++) {
-            const dd = new Date(d);
-            dd.setDate(d.getDate() + i);
-            mdStripDates.push(dd);
-        }
+        mdStripDates = buildStripDates(d);
         buildDateStrip();
     } else {
         updateStripSelection();
     }
+    scrollStripToSelected(true);
 
-    renderMatchday(true);
+    // اگر دریافت این روز قبلاً ناموفق بوده، دوباره امتحان شود
+    const tab = dayTabOf(mdSelectedDateStr);
+    if (dayTabState.get(tab) === 'failed') dayTabState.delete(tab);
+    renderAllMatches(true);
+    if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 let mdLastSignature = '';
+// صفحه‌ی «روز بازی» حذف شده و برنامه‌ی روزها در صفحه‌ی اصلی است؛ این تابع فقط اگر آن صفحه وجود داشت کار می‌کند
 function renderMatchday(force) {
     const timeline = document.getElementById('md-timeline');
     const importantWrap = document.getElementById('md-important-wrap');
@@ -2224,6 +2373,59 @@ document.querySelectorAll('[data-theme-pick]').forEach(b => {
     b.addEventListener('click', () => setThemeFromSettings(b.dataset.themePick));
 });
 
+// --- افکت بلور کارت‌های صفحه‌ی اصلی (هاله‌ی رنگی پشت لوگوها) ---
+const CARD_BLUR_KEY = 'footino_card_blur';
+(function initBlurSetting() {
+    const sw = document.getElementById('blur-switch');
+    const root = document.documentElement;
+    const on = lsGet(CARD_BLUR_KEY, '1') !== '0';
+    root.classList.toggle('no-card-blur', !on);
+    if (sw) {
+        sw.checked = on;
+        sw.addEventListener('change', () => {
+            root.classList.toggle('no-card-blur', !sw.checked);
+            lsSet(CARD_BLUR_KEY, sw.checked ? '1' : '0');
+            toast(sw.checked ? 'افکت بلور روشن شد' : 'افکت بلور خاموش شد');
+        });
+    }
+
+    const helpBtn = document.getElementById('blur-help');
+    const helpModal = document.getElementById('blur-help-modal');
+    const closeBtn = document.getElementById('close-blur-help');
+    if (!helpBtn || !helpModal) return;
+    let demoBuilt = false;
+    function buildDemo() {
+        if (demoBuilt) return;
+        demoBuilt = true;
+        // یک کارت نمونه، دقیقاً با همان ظاهر کارت‌های صفحه‌ی اصلی
+        const sample = {
+            date: '2099-01-01', time: '22:30',
+            team1: 'اورتون', team1Image: 'assets/logo/premier-league/everton.png',
+            team2: 'آرسنال', team2Image: 'assets/logo/premier-league/arsenal.png',
+            league: 'لیگ برتر انگلیس', isClub: true
+        };
+        helpModal.querySelectorAll('.blur-demo-card').forEach(box => {
+            box.replaceChildren(buildHomeMatchItem(sample, Date.now(), ''));
+        });
+    }
+    function openHelp(e) {
+        if (e) { e.preventDefault(); e.stopPropagation(); }
+        buildDemo();
+        helpModal.classList.add('active');
+        document.body.style.overflow = 'hidden';
+        if (closeBtn) closeBtn.focus({ preventScroll: true });
+    }
+    function closeHelp() {
+        helpModal.classList.remove('active');
+        document.body.style.overflow = 'auto';
+        helpBtn.focus({ preventScroll: true });
+    }
+    helpBtn.addEventListener('click', openHelp);
+    if (closeBtn) closeBtn.addEventListener('click', closeHelp);
+    helpModal.addEventListener('click', e => { if (e.target === helpModal) closeHelp(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && helpModal.classList.contains('active')) closeHelp(); });
+})();
+
 (function initNotifSwitch() {
     const sw = document.getElementById('notif-switch');
     if (!sw) return;
@@ -2482,6 +2684,115 @@ function searchQueries(q) {
     return list;
 }
 
+// --- بازی قبلی/بعدی تیمی که در برنامه‌ی فعلی نیست: همان لحظه از فوتبالی ---
+// همه فقط در حافظه‌ی موقت می‌مانند (در کش ذخیره نمی‌شوند)
+const FB_TEAM_API = 'https://api.footballi.net/api/v2/team/';
+const SEARCH_REMOTE_TEAMS = 3;      // حداکثر چند تیمِ یک جستجو از فوتبالی کامل شوند
+const NEXT_SCAN_DAYS = 28;          // بازی بعدی تا چند روز آینده جستجو شود
+const NEXT_SCAN_BATCH = 7;          // هر بار چند روز همزمان
+const PREV_GAP_MAX_DAYS = 12;       // صفحه‌ی تیم در فوتبالی گاهی آخرین بازی را دیر اضافه می‌کند؛ این فاصله جداگانه بررسی می‌شود
+const teamPrevState = new Map();    // team_id → 'loading' | 'done' | 'failed'
+const nextScanState = new Map();    // کلید تیم → 'scanning' | 'done'
+function searchRangeStart() {
+    const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - FB_RANGE_BEFORE);
+    return getDateString(d);
+}
+function afterSearchData() {
+    if (fbDirty) { fbDirty = false; rebuildAllMatches(); }
+    if (searchKey) renderSearchResults(true);
+    else refreshViews();
+}
+function ensureTeamPrev(id) {
+    if (teamPrevState.has(id)) return;
+    teamPrevState.set(id, 'loading');
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), FB_FETCH_TIMEOUT_MS) : null;
+    fetch(FB_TEAM_API + id + '/matches', { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
+        .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        .then(json => {
+            const list = (json && json.data && Array.isArray(json.data.previous_matches)) ? json.data.previous_matches : [];
+            const now = Date.now() / 1000;
+            const done = list.filter(m => m && m.match_id && m.home_team && m.away_team && m.timestamp && m.timestamp < now && m.match_ended === true)
+                .sort((a, b) => b.timestamp - a.timestamp);
+            // آخرین بازی (و یکی قبل‌تر برای اطمینان) به داده‌ها اضافه می‌شود
+            done.slice(0, 2).forEach(raw => {
+                if (fbMatches.has(raw.match_id)) return;
+                const c = raw.competition || {};
+                fbMatches.set(raw.match_id, {
+                    raw, tab: tabIdOf(new Date(raw.timestamp * 1000)), extra: true,
+                    league: String(c.name_fa || '').trim(), leagueEn: String(c.name_en || '').trim()
+                });
+                fbDirty = true;
+            });
+            teamPrevState.set(id, 'done');
+            // اگر بین آخرین بازی صفحه‌ی تیم و بازه‌ی ذخیره‌شده چند روز فاصله بود، آن روزها هم در پس‌زمینه بررسی می‌شوند
+            // (کارت فعلی همان لحظه نمایش داده می‌شود و اگر بازی جدیدتری پیدا شد جایگزین می‌شود)
+            const last = done[0] ? new Date(done[0].timestamp * 1000) : null;
+            const start = new Date(); start.setHours(12, 0, 0, 0); start.setDate(start.getDate() - FB_RANGE_BEFORE);
+            if (last) {
+                const tabs = [];
+                const d = new Date(last); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + 1);
+                while (d < start && tabs.length < PREV_GAP_MAX_DAYS) { tabs.push(tabIdOf(d)); d.setDate(d.getDate() + 1); }
+                const need = tabs.filter(t => !fbTabFetchedAt[t]);
+                if (need.length) Promise.all(need.map(t => fbFetchExtraTab(t))).then(afterSearchData);
+            }
+        })
+        .catch(err => {
+            console.warn('footballi team failed:', id, err);
+            teamPrevState.set(id, 'failed');
+            setTimeout(() => { if (teamPrevState.get(id) === 'failed') teamPrevState.delete(id); }, 60000);
+        })
+        .finally(() => { if (timer) clearTimeout(timer); afterSearchData(); });
+}
+function teamHasUpcoming(tkey) {
+    const now = Date.now();
+    return (allMatches || []).some(m => (m.k1 === tkey || m.k2 === tkey) && getMatchDateTime(m).getTime() > now - 3 * 3600 * 1000 &&
+        getMatchState(m, now) !== 'finished');
+}
+// روزهای آینده به ترتیب (هر بار چهار روز) گرفته می‌شوند تا اولین بازی تیم پیدا شود
+async function ensureNextScan(tkey) {
+    if (nextScanState.has(tkey)) return;
+    nextScanState.set(tkey, 'scanning');
+    try {
+        if (fbDirty) { fbDirty = false; rebuildAllMatches(); }
+        const base = new Date(); base.setHours(12, 0, 0, 0);
+        const days = [];
+        for (let i = 0; i <= NEXT_SCAN_DAYS; i++) { const d = new Date(base); d.setDate(base.getDate() + i); days.push(tabIdOf(d)); }
+        for (let i = 0; i < days.length; i += NEXT_SCAN_BATCH) {
+            if (teamHasUpcoming(tkey)) break;
+            const batch = days.slice(i, i + NEXT_SCAN_BATCH).filter(t => !fbTabFetchedAt[t]);
+            if (batch.length) {
+                await Promise.all(batch.map(t => fbFetchExtraTab(t)));
+                if (fbDirty) { fbDirty = false; rebuildAllMatches(); }
+            }
+        }
+    } finally {
+        nextScanState.set(tkey, 'done');
+        afterSearchData();
+    }
+}
+
+// با باز شدن جستجو، چند روزِ بعد از بازه‌ی ذخیره‌شده از قبل گرفته می‌شوند تا «بازی بعدی» سریع‌تر پیدا شود (فقط حافظه‌ی موقت، یک بار در هر بازدید)
+let searchPrewarmed = false;
+function prewarmSearchTabs() {
+    if (searchPrewarmed || !navigator.onLine) return;
+    searchPrewarmed = true;
+    const base = new Date(); base.setHours(12, 0, 0, 0);
+    const tabs = [];
+    for (let i = FB_RANGE_AFTER + 1; i <= FB_RANGE_AFTER + 7; i++) { const d = new Date(base); d.setDate(base.getDate() + i); tabs.push(tabIdOf(d)); }
+    const need = tabs.filter(t => !fbTabFetchedAt[t]);
+    if (need.length) Promise.all(need.map(t => fbFetchExtraTab(t))).then(() => { if (fbDirty) afterSearchData(); });
+}
+
+function searchSkeletonCard() {
+    const div = document.createElement('div');
+    div.className = 'skeleton-item search-skel';
+    div.setAttribute('aria-label', 'در حال دریافت بازی');
+    div.innerHTML = `<div class="team-side" style="justify-content: flex-end;"><div class="skeleton-element skeleton-text"></div><div class="skeleton-element skeleton-flag"></div></div><div class="match-center"><div class="skeleton-element skeleton-center-text"></div><div class="skeleton-element skeleton-sub-text"></div></div><div class="team-side" style="justify-content: flex-start;"><div class="skeleton-element skeleton-flag"></div><div class="skeleton-element skeleton-text"></div></div>`;
+    return div;
+}
+const searchRowsPending = new Set();   // ردیف‌هایی که الان اسکلتون دارند (برای ظاهر شدن نرم کارت)
+
 function findSearchResults(q) {
     const nowMs = Date.now();
     const queries = searchQueries(q);
@@ -2513,27 +2824,69 @@ function findSearchResults(q) {
             const display = side === 1 ? m.team1 : m.team2;
             const key = searchNorm(htmlDecode(display));
             let t = teams.get(key);
-            if (!t) { t = { name: display, score: 0, matches: [] }; teams.set(key, t); }
+            if (!t) { t = { name: display, score: 0, matches: [], tkey: '', id: 0 }; teams.set(key, t); }
             t.score = Math.max(t.score, best);
             t.matches.push(m);
+            if (!t.tkey) t.tkey = (side === 1 ? m.k1 : m.k2) || '';
+            if (!t.id) t.id = (side === 1 ? m.id1 : m.id2) || 0;
         });
+    });
+    // تیم‌های پشتیبانی‌شده‌ای که در برنامه‌ی فعلی بازی ندارند هم پیدا شوند (بازی‌هایشان از فوتبالی گرفته می‌شود)
+    SUPPORTED_TEAMS.forEach((row, idx) => {
+        const key = searchNorm(row[0]);
+        const names = [key, logoSlug(row[1]), ...(row[3] || []).map(searchNorm)].filter(Boolean);
+        let best = 0;
+        queries.forEach((qq, qi) => names.forEach(n => {
+            let sc = nameScore(qq, n);
+            if (sc && exactAlias && qi === 0) sc += 30;
+            if (sc > best) best = sc;
+        }));
+        if (!best) return;
+        let t = teams.get(key);
+        if (!t) { t = { name: row[0], score: best, matches: [], tkey: '', id: 0 }; teams.set(key, t); }
+        t.tkey = 'S' + idx;
+        if (row[2] && row[2].length) t.id = Number(row[2][0]) || t.id;
+        t.score = Math.max(t.score, best);
     });
     let teamList = [...teams.values()].sort((a, b) => b.score - a.score);
     if (teamList.length) {
         const top = teamList[0].score;
         teamList = teamList.filter(t => t.score >= Math.min(top, 60) && t.score >= top - 40).slice(0, 6);
     }
-    const teamBlocks = teamList.map(t => {
-        const ms = t.matches.slice().sort((a, b) => getMatchDateTime(a) - getMatchDateTime(b));
+    // همه‌ی بازی‌های تیم (با شناسه‌ی تیم، تا بازی‌هایی که از فوتبالی رسیده‌اند هم حساب شوند)
+    const matchesOf = t => {
+        if (!t.tkey) return t.matches;
+        const seen = new Set(t.matches.map(getMatchId));
+        const out = t.matches.slice();
+        (allMatches || []).forEach(m => {
+            if ((m.k1 === t.tkey || m.k2 === t.tkey) && !seen.has(getMatchId(m))) { seen.add(getMatchId(m)); out.push(m); }
+        });
+        return out;
+    };
+    const teamBlocks = teamList.map((t, ti) => {
+        const ms = matchesOf(t).sort((a, b) => getMatchDateTime(a) - getMatchDateTime(b));
         const finished = ms.filter(m => getMatchState(m, nowMs) === 'finished');
         const live = ms.filter(m => getMatchState(m, nowMs) === 'live');
         const next = ms.find(m => { const st = getMatchState(m, nowMs); return st === 'upcoming' || st === 'postponed'; });
+        const lookup = ti < SEARCH_REMOTE_TEAMS;   // فقط چند تیم اول از فوتبالی کامل می‌شوند
         const rows = [];
-        if (finished.length) rows.push(['بازی قبلی', finished[finished.length - 1]]);
+        // بازی قبلی: اگر در بازه‌ی گرفته‌شده بود قطعاً آخرین بازی است؛ وگرنه از صفحه‌ی تیم در فوتبالی
+        let prev = finished.length ? finished[finished.length - 1] : null;
+        const prevReliable = prev && prev.date >= searchRangeStart();
+        if (!prevReliable && lookup && t.id) {
+            const st = teamPrevState.get(t.id);
+            if (st !== 'done' && st !== 'failed') { ensureTeamPrev(t.id); prev = null; rows.push(['بازی قبلی', null, 'pending']); }
+        }
+        if (prev) rows.push(['بازی قبلی', prev]);
         live.forEach(m => rows.push(['زنده', m]));
         if (next) rows.push(['بازی بعدی', next]);
-        return { name: t.name, rows };
-    }).filter(b => b.rows.length);
+        else if (lookup && t.tkey) {
+            const st = nextScanState.get(t.tkey);
+            if (st !== 'done') { ensureNextScan(t.tkey); rows.push(['بازی بعدی', null, 'pending']); }
+            else rows.push(['بازی بعدی', null, 'none']);
+        }
+        return { name: t.name, key: t.tkey || searchNorm(htmlDecode(t.name)), rows };
+    }).filter(b => b.rows.some(r => r[1] || r[2] === 'pending'));
 
     const leagueMatches = leagueTerms.length || (!teamBlocks.length && q.length >= 3)
         ? (allMatches || []).filter(leagueHit).sort((a, b) => getMatchDateTime(a) - getMatchDateTime(b))
@@ -2596,8 +2949,9 @@ function ensurePrevScores(list, nowMs) {
 }
 
 function renderSearchResults(force) {
+    if (fbDirty) { fbDirty = false; rebuildAllMatches(); }
     const nowMs = Date.now();
-    const sig = searchKey + '|' + getDefaultLogo() + '|' + (allMatches || []).length + '|' + (allMatches || []).map(m => {
+    const sig = searchKey + '|' + getDefaultLogo() + '|' + [...teamPrevState.values(), ...nextScanState.values()].join(',') + '|' + (allMatches || []).length + '|' + (allMatches || []).map(m => {
         const f = m.fb || {};
         return [getMatchId(m), getMatchState(m, nowMs), f.s1, f.s2, f.p1, f.p2].join('~');
     }).join('#');
@@ -2605,7 +2959,7 @@ function renderSearchResults(force) {
     searchLastSig = sig;
 
     const { teamBlocks, leagueMatches } = findSearchResults(searchKey);
-    ensurePrevScores(teamBlocks.map(b => b.rows.filter(r => r[0] === 'بازی قبلی').map(r => r[1])).flat(), nowMs);
+    ensurePrevScores(teamBlocks.map(b => b.rows.filter(r => r[0] === 'بازی قبلی' && r[1]).map(r => r[1])).flat(), nowMs);
     const frag = document.createDocumentFragment();
     let idx = 0;
     const header = (text, cls) => {
@@ -2615,13 +2969,33 @@ function renderSearchResults(force) {
         frag.appendChild(h);
     };
 
+    const pendingNow = new Set();
     teamBlocks.forEach(b => {
         header(htmlDecode(b.name), 'search-group-title');
-        b.rows.forEach(([label, m]) => {
+        b.rows.forEach(([label, m, status]) => {
+            const rowKey = b.key + '|' + label;
+            if (!m) {
+                if (status === 'pending') {
+                    pendingNow.add(rowKey);
+                    header(label, 'date-header search-row-label');
+                    frag.appendChild(searchSkeletonCard());
+                } else {
+                    header(label, 'date-header search-row-label');
+                    const none = document.createElement('div');
+                    none.className = 'search-none';
+                    none.textContent = 'در چهار هفته‌ی آینده بازی‌ای ثبت نشده است';
+                    frag.appendChild(none);
+                }
+                return;
+            }
             header(label === 'زنده' ? 'زنده' : `${label} · ${getPersianDateLabel(m.date)}`, 'date-header search-row-label');
-            frag.appendChild(buildHomeMatchItem(m, nowMs, idx++ < HOME_HIGH_PRIO_CARDS ? 'high' : ''));
+            const card = buildHomeMatchItem(m, nowMs, idx++ < HOME_HIGH_PRIO_CARDS ? 'high' : '');
+            if (searchRowsPending.has(rowKey)) card.classList.add('card-in');
+            frag.appendChild(card);
         });
     });
+    searchRowsPending.clear();
+    pendingNow.forEach(k => searchRowsPending.add(k));
 
     // هر رقابت جدا، با تیتر خودش و بازی‌ها به ترتیب روز
     const byLeague = new Map();
@@ -2751,6 +3125,7 @@ function hasSearchResults() {
             window.LiquidNav.select(items.indexOf(homeTab));
         }
         renderRecentSearches();
+        prewarmSearchTabs();
         header.classList.add('is-search');
         bar.hidden = false;
         document.body.classList.add('is-searching');
