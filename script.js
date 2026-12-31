@@ -61,7 +61,7 @@ function showTab(tab) {
     document.body.dataset.tab = tab;
     saveTabInUrl(tab);
     // نوار روزها وقتی صفحه‌ی اصلی پنهان بوده نتوانسته وسط‌چین شود
-    if (tab === 'home') requestAnimationFrame(() => scrollStripToSelected(false));
+    if (tab === 'home') requestAnimationFrame(() => { moveDayIndicator(false); scrollStripToSelected(false); });
     // بقیه‌ی بخش‌ها (مثل news.js) از عوض شدن تب باخبر می‌شوند
     document.dispatchEvent(new CustomEvent('footino:tab', { detail: { tab } }));
 }
@@ -1718,9 +1718,10 @@ function initMatchday() {
 
     buildDateStrip();
     requestAnimationFrame(() => scrollStripToSelected(false));
+    window.addEventListener('resize', () => moveDayIndicator(false));
     // بعد از لود فونت، عرض دکمه‌ها عوض می‌شود؛ دوباره وسط‌چین شود
     if (document.fonts && document.fonts.ready) {
-        document.fonts.ready.then(() => scrollStripToSelected(false));
+        document.fonts.ready.then(() => { moveDayIndicator(false); scrollStripToSelected(false); });
     }
 }
 
@@ -1756,12 +1757,43 @@ function buildDateStrip() {
         const isSelected = dateStr === mdSelectedDateStr;
         return `<button type="button" class="md-day" data-date="${dateStr}" aria-pressed="${isSelected}">${dayLabel(date, dateStr)}</button>`;
     }).join('');
+    moveDayIndicator(false);
 }
 
 function updateStripSelection() {
     document.querySelectorAll('.md-day').forEach(btn => {
         btn.setAttribute('aria-pressed', btn.dataset.date === mdSelectedDateStr);
     });
+    moveDayIndicator(true);
+}
+
+// خط سبز زیر روز انتخاب‌شده: یک المان ثابت که با انیمیشن زیر روز جدید می‌لغزد (پنهان و ظاهر نمی‌شود)
+const DAY_INDICATOR_INSET = 10;   // فاصله‌ی خط از دو طرف متن روز
+
+function moveDayIndicator(animate) {
+    const box = document.getElementById('md-dates');
+    if (!box) return;
+
+    // اگر نوار دوباره ساخته شده، خط هم دوباره اضافه می‌شود
+    let line = box.querySelector('.md-day-indicator');
+    if (!line) {
+        line = document.createElement('span');
+        line.className = 'md-day-indicator';
+        line.setAttribute('aria-hidden', 'true');
+        box.appendChild(line);
+        animate = false;
+    }
+
+    const btn = box.querySelector('.md-day[aria-pressed="true"]');
+    if (!btn || !btn.offsetWidth) return;   // نوار دیده نمی‌شود
+
+    // offsetLeft نسبت به خود نوار حساب می‌شود و با اسکرول عوض نمی‌شود
+    const left = btn.offsetLeft + DAY_INDICATOR_INSET;
+    const width = btn.offsetWidth - DAY_INDICATOR_INSET * 2;
+
+    line.classList.toggle('no-anim', !animate);
+    line.style.width = width + 'px';
+    line.style.transform = `translateX(${left}px)`;
 }
 
 function selectMatchdayDate(d) {
