@@ -1380,6 +1380,7 @@ body[data-tab="home"] .main-header::after { display: none; }
 
 /* ردیف روزها: افقی و قابل اسکرول، بدون نوار اسکرول */
 .md-dates {
+    position: relative;   /* مبنای جای خط سبز */
     flex: 1;
     min-width: 0;
     display: flex;
@@ -1406,28 +1407,24 @@ body[data-tab="home"] .main-header::after { display: none; }
     transition: color .2s;
 }
 
-/* خط زیر روز؛ در حالت عادی جمع شده و دیده نمی‌شود */
-.md-day::after {
-    content: "";
-    position: absolute;
-    left: 10px;
-    right: 10px;
-    bottom: 0;
-    height: 3px;
-    border-radius: 3px 3px 0 0;
-    background: var(--live-green);
-    transform: scaleX(0);
-    transition: transform .25s ease;
-}
-
 /* روز انتخاب‌شده */
 .md-day[aria-pressed="true"] {
     color: var(--text-color);
     font-weight: 800;
 }
-.md-day[aria-pressed="true"]::after {
-    transform: scaleX(1);
+
+/* خط سبز زیر روز انتخاب‌شده (جای آن با جاوااسکریپت تنظیم می‌شود و با انیمیشن جابه‌جا می‌شود) */
+.md-day-indicator {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 3px;
+    border-radius: 3px 3px 0 0;
+    background: var(--live-green);
+    pointer-events: none;
+    transition: transform .35s cubic-bezier(.4, 0, .2, 1), width .35s cubic-bezier(.4, 0, .2, 1);
 }
+.md-day-indicator.no-anim { transition: none; }
 
 .md-section-title {
     margin: 14px 20px 10px;
