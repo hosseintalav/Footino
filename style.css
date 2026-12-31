@@ -1,3 +1,78 @@
+/* ===== استایل‌های پایه‌ی بالای صفحه (قبلاً داخل index.html بود) ===== */
+*{-webkit-tap-highlight-color: transparent; outline: none; box-sizing: border-box;}
+body{margin: 0; padding: 0; font-family: 'Vazirmatn', Tahoma, Arial, sans-serif; transition: background-color 0.4s ease, color 0.4s ease; min-height: 100dvh; padding-bottom: calc(110px + env(safe-area-inset-bottom));}
+:root{--transition-duration: 0.3s;}
+[data-theme="dark"]{--bg-color: #1C1C1C; --card-color: #2A2A2A; --text-color: #ffffff; --border-color: #3A3A3A; --shadow-color: rgba(0, 0, 0, 0.2); --card-border: 1px solid rgba(255, 255, 255, 0.05); --glass-bg: rgba(255, 255, 255, 0.06); --glass-border: rgba(255, 255, 255, 0.15); --glass-text: #ffffff; --skeleton-bg: #333333; --skeleton-shimmer: linear-gradient(90deg, #333333 25%, #444444 50%, #333333 75%); --highlight-border: #666666; --highlight-shadow: rgba(255, 255, 255, 0.05); --muted: #8d8d93; --live: #ff5a62; --lg-fg:#ffffff; --lg-fg-dim:rgba(255,255,255,.72); --lg-fill:rgba(255,255,255,.07); --lg-pill:rgba(255,255,255,.16); --lg-hi:rgba(255,255,255,.55); --lg-lo:rgba(255,255,255,.28); --lg-shadow:rgba(0,0,0,.45);}
+[data-theme="light"]{--bg-color: #F5F5F5; --card-color: #FFFFFF; --text-color: #000000; --border-color: #E0E0E0; --shadow-color: rgba(0, 0, 0, 0.1); --card-border: 1px solid rgba(0, 0, 0, 0.05); --glass-bg: rgba(0, 0, 0, 0.05); --glass-border: rgba(0, 0, 0, 0.1); --glass-text: #222222; --skeleton-bg: #E0E0E0; --skeleton-shimmer: linear-gradient(90deg, #E0E0E0 25%, #ECECEC 50%, #E0E0E0 75%); --highlight-border: #999999; --highlight-shadow: rgba(0, 0, 0, 0.05); --muted: #6c7078; --live: #e5333c; --lg-fg:#101114; --lg-fg-dim:rgba(16,17,20,.62); --lg-fill:rgba(255,255,255,.28); --lg-pill:rgba(255,255,255,.55); --lg-hi:rgba(255,255,255,.95); --lg-lo:rgba(255,255,255,.6); --lg-shadow:rgba(30,40,60,.22);}
+body{background-color: var(--bg-color); color: var(--text-color); transition: background-color var(--transition-duration), color var(--transition-duration);}
+.main-header{position: relative; display: flex; align-items: center; justify-content: space-between; padding: calc(18px + env(safe-area-inset-top)) 18px 14px; background: transparent; z-index: 100;}
+.header-left, .header-center, .header-right{position: relative; z-index: 1; display: flex; align-items: center;}
+.header-center{flex-direction: column; align-items: center; text-align: center; gap: 2px;}
+.worldcup{width: 46px; height: 46px; object-fit: contain; display: block; filter: none; transition: filter var(--transition-duration);}
+.app-title{font-size: 18px; font-weight: 700; margin: 0; color: var(--text-color); letter-spacing: 2px; line-height: 1.2; transition: color var(--transition-duration);}
+.icon-btn{position: relative; isolation: isolate; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--border-color); background: var(--lg-fill); color: var(--text-color); display: grid; place-items: center; padding: 0; cursor: pointer; overflow: hidden; font-size: 19px; -webkit-backdrop-filter: blur(20px) saturate(1) brightness(1.06); backdrop-filter: blur(20px) saturate(1) brightness(1.06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .10), inset 2px 2px 1px -1px var(--lg-hi), inset -2px -2px 1px -1px var(--lg-lo), inset 0 -8px 12px -10px rgba(255, 255, 255, .18), inset 0 8px 12px -10px rgba(255, 255, 255, .22), 0 6px 16px -8px var(--lg-shadow); transition: transform .2s ease, box-shadow .25s, background-color .25s;}
+.icon-btn::after{content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; background: linear-gradient(140deg, rgba(255,255,255,.75), rgba(255,255,255,0) 32%, rgba(255,255,255,0) 68%, rgba(255,255,255,.5)); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; opacity: .8; pointer-events: none;}
+.icon-btn i{position: relative; z-index: 1; font-size: 19px;}
+.icon-btn:active{transform: scale(0.94);}
+.icon-btn:focus-visible{outline: 2px solid var(--text-color); outline-offset: 2px;}
+[data-theme="light"] .worldcup{filter: none;}
+[data-theme="light"] .app-title{text-shadow: none;}
+[data-theme="light"] .icon-btn{box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .10), inset 2px 2px 1px -1px var(--lg-hi), inset -2px -2px 1px -1px var(--lg-lo), inset 0 -8px 12px -10px rgba(255, 255, 255, .18), inset 0 8px 12px -10px rgba(255, 255, 255, .22);}
+.match-container{max-width: 800px; margin: 0 auto; padding: 15px;}
+.date-header{color: #888; font-size: 14px; margin: 20px 0 10px 10px; font-weight: 600;}
+.team-side{display: flex; align-items: center; gap: 10px; width: 35%;}
+.match-item .match-center{display: flex; flex-direction: column; align-items: center; justify-content: center; width: 30%; z-index: 2; text-align: center;}
+.skeleton-item{background-color: var(--card-color); border: var(--card-border); border-radius: 12px; padding: 15px 10px; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; min-height: 75px; pointer-events: none;}
+.skeleton-element{background: var(--skeleton-shimmer); background-size: 200% 100%; animation: skeleton-load 1.4s infinite linear; border-radius: 4px;}
+.skeleton-flag{width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0;}
+.skeleton-text{height: 14px; width: 60px;}
+.skeleton-center-text{height: 16px; width: 45px; margin-bottom: 6px;}
+.skeleton-sub-text{height: 10px; width: 55px;}
+@keyframes skeleton-load{0% { background-position: 200% 0; } 100% { background-position: -200% 0; }}
+.page{animation: pageIn .34s cubic-bezier(.2, .8, .2, 1) both; padding-bottom: 20px;}
+@media (prefers-reduced-motion: reduce){.page{animation: none;}}
+.page-head{margin: 30px 20px 18px;}
+.page-head h1{font-size: 24px; font-weight: 700; line-height: 1.3; margin: 0;}
+.page-head p{margin-top: 4px; font-size: 13.5px; color: var(--muted);}
+.card-list > * + *{border-top: 1px solid var(--border-color);}
+.set-row:focus-visible, .theme-tile:focus-visible, .icon-btn:focus-visible{outline: 2px solid var(--text-color); outline-offset: -2px;}
+.lg-nav{--lg-pad: 6px; position: fixed; z-index: 200; left: 0; right: 0; margin-inline: auto; bottom: calc(18px + env(safe-area-inset-bottom)); width: min(calc(100% - 64px), 340px); height: 68px; direction: ltr; border-radius: 999px; box-shadow: 0 14px 34px -8px var(--lg-shadow); touch-action: pan-y; user-select: none; -webkit-user-select: none;}
+.lg-glass, .lg-pill{position: absolute; border-radius: inherit; pointer-events: none; -webkit-backdrop-filter: blur(20px) saturate(1) brightness(1.06); backdrop-filter: blur(20px) saturate(1) brightness(1.06);}
+.lg-glass{inset: 0; background: var(--lg-fill); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .10), inset 2px 2px 1px -1px var(--lg-hi), inset -2px -2px 1px -1px var(--lg-lo), inset 0 -12px 18px -12px rgba(255, 255, 255, .18), inset 0 12px 18px -14px rgba(255, 255, 255, .22);}
+.lg-glass::after, .lg-pill::after{content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; background: linear-gradient(140deg, rgba(255, 255, 255, .75), rgba(255, 255, 255, 0) 32%, rgba(255, 255, 255, 0) 68%, rgba(255, 255, 255, .5)); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; opacity: .8;}
+.lg-pill{top: var(--lg-pad); left: 0; height: calc(100% - var(--lg-pad) * 2); width: var(--lg-iw, 100px); background: var(--lg-pill); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14), inset 2px 2px 2px -1px var(--lg-hi), inset -2px -2px 2px -1px var(--lg-lo), 0 6px 16px -6px var(--lg-shadow); transform: translateX(var(--lg-x, 0px)) scale(var(--lg-s, 1)); transition: transform .55s cubic-bezier(.3, 1.45, .5, 1), background .25s, box-shadow .25s; will-change: transform;}
+.lg-nav.no-anim .lg-pill{transition: none;}
+.lg-pill::before{content: ""; position: absolute; inset: 0; border-radius: inherit; background: radial-gradient(90% 140% at 30% 10%, rgba(255, 255, 255, .32), rgba(255, 255, 255, 0) 55%), radial-gradient(130% 130% at 78% 118%, rgba(255, 255, 255, .16), rgba(255, 255, 255, 0) 55%); opacity: 0; transition: opacity .35s ease; pointer-events: none;}
+.lg-nav.is-grab .lg-pill{--lg-s: 1.12; background: color-mix(in srgb, var(--lg-pill) 128%, transparent); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .24), inset 3px 3px 5px -2px rgba(255, 255, 255, .55), inset -3px -4px 7px -2px rgba(0, 0, 0, .16), inset 0 -12px 18px -12px rgba(255, 255, 255, .30), 0 10px 26px -10px var(--lg-shadow);}
+.lg-nav.is-grab .lg-pill::before{opacity: 1;}
+.lg-nav.is-grab .lg-pill::after{opacity: 1;}
+.lg-nav.is-drag .lg-pill{transition: background .25s, box-shadow .25s, transform .12s linear;}
+.lg-items{position: absolute; inset: var(--lg-pad); display: grid; grid-template-columns: repeat(3, 1fr);}
+.no-card-blur .match-item .flag-backdrop{display: none !important;}
+.md-date-bar{min-height: 48px;}
+.lg-item{appearance: none; background: none; border: 0; cursor: pointer; font: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--lg-fg-dim); transition: color .25s; border-radius: 999px; font-family: 'Vazirmatn', system-ui, -apple-system, sans-serif; font-size: 12px; font-weight: 500; letter-spacing: 0;}
+.lg-item svg{width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;}
+.lg-item[aria-current="page"]{color: var(--lg-fg);}
+.lg-item:focus-visible{outline: 2px solid var(--lg-fg); outline-offset: -3px;}
+@media (prefers-reduced-motion: reduce){.lg-pill{transition: none;}}
+.match-card .match-center{display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 80px; text-align: center;}
+@media (max-width: 380px){.match-card .match-center{min-width: 70px;}}
+@media (max-width: 480px){.worldcup{width: 38px; height: 38px;}.app-title{font-size: 16px;}.icon-btn{width: 40px; height: 40px;}.icon-btn i{font-size: 17px;}.team-side{width: 35%; gap: 6px;}}
+:root, [data-theme="dark"]{--live-green: #2ee26b; --live-score: #ffffff;}
+[data-theme="light"]{--live-green: #12a150; --live-score: #000000;}
+.match-item .match-center{position: relative; transform: translateY(-8px);}
+.match-item .match-center > .match-league{position: absolute; top: calc(100% + 5px); left: 50%; transform: translateX(-50%); max-width: 200%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0;}
+.match-item.is-live .match-center > .match-league{top: calc(100% + 19px);}
+.page[hidden]{display: block !important; content-visibility: hidden; contain-intrinsic-size: 0 0; height: 0; padding-top: 0; padding-bottom: 0; margin-top: 0; margin-bottom: 0; overflow: hidden; animation: none; pointer-events: none;}
+#page-settings .page-head{margin: 28px 4px 20px;}
+#page-settings .page-head h1{font-size: 30px; font-weight: 800; letter-spacing: -0.2px;}
+#page-settings .card-list > * + *{border-top: 0; position: relative;}
+#page-settings .card-list > * + *::before{content: ""; position: absolute; top: 0; inset-inline-start: 64px; inset-inline-end: 0; height: 1px; background: var(--border-color); opacity: .8;}
+.theme-icon .i-moon{display: none;}
+.theme-icon[data-icon="moon"] .i-sun{display: none;}
+.theme-icon[data-icon="moon"] .i-moon{display: block;}
+html.has-store .skeleton-static { display: none; }
+
 /* تنظیمات کلی و حذف افکت آبی مرورگر */
 
 /* فونت وزیرمتن — فایل‌های محلی در assets/font */
@@ -128,6 +203,7 @@ body {
     z-index: 100;
 }
 
+/* خط جداکننده‌ی زیر هدر — در همه‌ی صفحه‌ها جز صفحه‌ی اصلی */
 .main-header::after {
     content: "";
     position: absolute;
@@ -136,6 +212,7 @@ body {
     height: 1px;
     background: var(--border-color);
 }
+body[data-tab="home"] .main-header::after { display: none; }
 
 .header-left, .header-center, .header-right {
     position: relative;
@@ -816,7 +893,7 @@ body {
 }
 
 /* در نمایشگرهای بزرگ، مثل صفحه‌ی خانه، صفحات در عرض محدود (۸۰۰px) وسط‌چین می‌شوند */
-#page-matchday,
+#page-news,
 #page-settings {
     max-width: 800px;
     margin-inline: auto;
@@ -1289,93 +1366,67 @@ body {
 }
 
 /* =====================================================
-   صفحه روز بازی — نوار تاریخ، خلاصه، تایم‌لاین
+   نوار روزها (صفحه‌ی اصلی)
+   طرح: تب‌های متنی ساده؛ روز انتخاب‌شده پررنگ با یک خط سبز زیرش
    ===================================================== */
+
+/* قاب نوار: یک خط نازک پایینش، مثل جداکننده */
 .md-date-bar {
     display: flex;
-    gap: 8px;
-    padding: 22px 15px 0;
-    margin-bottom: 6px;
-    align-items: center;
+    align-items: stretch;
     min-width: 0;
+    border-bottom: 1px solid var(--border-color);
 }
 
+/* ردیف روزها: افقی و قابل اسکرول، بدون نوار اسکرول */
 .md-dates {
     flex: 1;
     min-width: 0;
     display: flex;
-    justify-content: safe center;
-    gap: 8px;
+    gap: 4px;
     overflow-x: auto;
     scrollbar-width: none;
-    -ms-overflow-style: none;
-    padding: 4px 0;
-    scroll-snap-type: x proximity;
+    padding: 0 6px;
 }
-
 .md-dates::-webkit-scrollbar { display: none; }
 
+/* هر روز: فقط متن */
 .md-day {
-    flex: none;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    min-width: 52px;
-    padding: 9px 6px 11px;
-    border-radius: 16px;
-    background: var(--card-color);
-    border: 1px solid var(--border-color);
-    color: var(--text-color);
-    font: inherit;
-    cursor: pointer;
-    scroll-snap-align: center;
     position: relative;
-    transition: transform .2s ease, background-color .2s, color .2s, border-color .2s, box-shadow .2s;
-}
-
-.md-day .md-day-name {
-    font-size: 10.5px;
+    flex: none;
+    padding: 12px 14px 14px;
+    background: none;
+    border: 0;
+    font: inherit;
+    font-size: 14px;
     font-weight: 600;
+    white-space: nowrap;
     color: var(--muted);
+    cursor: pointer;
     transition: color .2s;
-    line-height: 1;
 }
 
-/* برچسب‌های ویژه: دیروز / امروز / فردا */
-.md-day .md-day-name.is-named { font-weight: 700; }
-
-.md-day .md-day-num {
-    font-size: 17px;
-    font-weight: 700;
-    line-height: 1;
-    font-variant-numeric: tabular-nums;
-}
-
-.md-day[aria-pressed="true"] {
-    background: var(--text-color);
-    color: var(--bg-color);
-    border-color: var(--text-color);
-    transform: translateY(-2px);
-    box-shadow: 0 6px 18px -6px rgba(0, 0, 0, .28);
-}
-
-.md-day[aria-pressed="true"] .md-day-name {
-    color: var(--bg-color);
-    opacity: .75;
-}
-
-.md-day.is-today:not([aria-pressed="true"])::after {
+/* خط زیر روز؛ در حالت عادی جمع شده و دیده نمی‌شود */
+.md-day::after {
     content: "";
     position: absolute;
-    bottom: 5px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 4px;
-    height: 4px;
-    border-radius: 50%;
-    background: var(--text-color);
-    opacity: .55;
+    left: 10px;
+    right: 10px;
+    bottom: 0;
+    height: 3px;
+    border-radius: 3px 3px 0 0;
+    background: var(--live-green);
+    transform: scaleX(0);
+    transition: transform .25s ease;
+}
+
+/* روز انتخاب‌شده */
+.md-day[aria-pressed="true"] {
+    color: var(--text-color);
+    font-weight: 800;
+}
+.md-day[aria-pressed="true"]::after {
+    transform: scaleX(1);
 }
 
 .md-section-title {
@@ -1838,8 +1889,7 @@ body {
     .match-item .match-time { font-size: 15px; }
     .flag-wrapper { width: 28px; height: 28px; }
     .flag-wrapper.is-club { width: 34px; height: 34px; }
-    .md-day { min-width: 48px; padding: 8px 5px 10px; }
-    .md-day .md-day-num { font-size: 16px; }
+    .md-day { padding: 11px 11px 13px; font-size: 13px; }
     .md-hero-logo { width: 58px; height: 58px; }
     .md-hero-team-name { font-size: 14.5px; }
     .md-hero-time { font-size: 23px; }
@@ -2427,3 +2477,424 @@ body.is-searching-q #countdown-banner { display: none !important; }
     .main-header.is-search-closing .search-bar,
     .main-header.is-header-in > * { animation-duration: .01s; }
 }
+
+
+/* ===================================================
+   صفحه‌ی اصلی: نوار روزها + دسته‌بندی لیگ‌ها
+   =================================================== */
+.home-date-bar { margin: 6px auto 14px; max-width: 800px; }
+body.is-searching-q .home-date-bar { display: none; }
+#match-list .home-league-group { margin-bottom: 18px; }
+#match-list .home-league-group:last-child { margin-bottom: 0; }
+#match-list .home-league-group .md-league-head { padding: 6px 10px 10px; }
+#match-list .home-league-group .match-item:last-child { margin-bottom: 0; }
+#match-list .md-empty { margin: 6px 0 0; }
+.home-day-skel { padding-top: 6px; }
+.home-league-skel { width: 110px; height: 14px; margin: 6px 10px 14px; }
+
+/* کارت جستجو وقتی به‌جای اسکلتون می‌رسد */
+.match-item.card-in { animation: cardIn .32s ease-out both; }
+@keyframes cardIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.search-none { font-size: 13px; color: var(--muted); padding: 12px 14px; margin-bottom: 8px; border-radius: 12px; background: var(--card-color); border: var(--card-border); text-align: center; }
+@media (prefers-reduced-motion: reduce) { .match-item.card-in { animation: none; } }
+
+/* ===================================================
+   تنظیمات: خاموش/روشن کردن افکت بلور کارت‌ها
+   =================================================== */
+.no-card-blur .match-item .flag-backdrop { display: none !important; }
+.blur-row { cursor: default; }
+.blur-row:active { background: none; }
+.blur-row .set-title { display: inline-flex; align-items: center; gap: 6px; }
+.set-help {
+    display: inline-grid; place-items: center;
+    width: 26px; height: 26px; margin: -4px 0; padding: 0;
+    border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer;
+}
+.set-help svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.set-help:active { transform: scale(.92); }
+.set-help:focus-visible { outline: 2px solid var(--text-color); outline-offset: 1px; }
+
+.blur-help-content { max-width: 360px; text-align: right; }
+.blur-help-content h3 { text-align: center; }
+.blur-help-content p { font-size: 13.5px; line-height: 1.9; margin: 0 0 10px; }
+.blur-demo { display: grid; grid-template-columns: 1fr; gap: 12px; margin: 14px 0 16px; }
+.blur-demo figure { margin: 0; }
+.blur-demo figcaption { font-size: 12.5px; font-weight: 600; text-align: center; margin-top: 6px; color: var(--text-color); }
+.blur-demo-card .match-item { margin: 0; pointer-events: none; }
+.blur-demo-card.no-demo-blur .match-item .flag-backdrop { display: none !important; }
+.no-card-blur .blur-demo-card:not(.no-demo-blur) .match-item .flag-backdrop { display: block !important; }
+#blur-help-modal .close-modal-btn { display: block; margin: 0 auto; }
+.blur-help-content { max-height: calc(100dvh - 40px); overflow-y: auto; }
+.blur-demo-card:not(.no-demo-blur) .match-item .flag-wrapper.is-loaded .flag-backdrop { opacity: 1; }
+
+/* کلاس‌هایی که جای استایل‌های درون‌خطی index.html را گرفته‌اند */
+.team-side.ts-end { justify-content: flex-end; }
+.team-side.ts-start { justify-content: flex-start; }
+.skel-date { width: 100px; height: 16px; margin-bottom: 15px; }
+.set-icon.ic-purple { --ic: #7c5cff; }
+.set-icon.ic-blue { --ic: #0a84ff; }
+.set-icon.ic-orange { --ic: #ff9500; }
+.set-icon.ic-green { --ic: #34c759; }
+.set-icon.ic-tg { --ic: #2aabee; }
+.about-logo .about-fallback { display: none; color: #ffe27a; }
+.about-logo .about-fallback.is-shown { display: block; }
+.about-logo img.is-hidden { display: none; }
+.svg-defs { position: absolute; }
+
+
+
+
+/* =========================================================
+   صفحه‌ی خبر
+   ========================================================= */
+
+#page-news .page-head { margin: 28px 20px 12px; }
+#page-news .page-head h1 { font-size: 30px; font-weight: 800; }
+
+/* ---------- دسته‌بندی‌ها (هم‌شکل نوار روزها) ---------- */
+.news-cats {
+    display: flex;
+    gap: 4px;
+    padding: 0 12px;
+    margin-bottom: 16px;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.news-cat {
+    position: relative;
+    padding: 10px 14px 13px;
+    background: none;
+    border: 0;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--muted);
+    cursor: pointer;
+    transition: color .2s;
+}
+
+.news-cat::after {
+    content: "";
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: 0;
+    height: 3px;
+    border-radius: 3px 3px 0 0;
+    background: var(--live-green);
+    transform: scaleX(0);
+    transition: transform .25s ease;
+}
+
+.news-cat[aria-pressed="true"] { color: var(--text-color); font-weight: 800; }
+.news-cat[aria-pressed="true"]::after { transform: scaleX(1); }
+
+/* ---------- لیست خبرها ---------- */
+.news-list,
+.news-sentinel {
+    display: grid;
+    gap: 14px;
+    padding: 0 15px;
+}
+
+.news-sentinel { padding-top: 14px; padding-bottom: 110px; }   /* جا برای نوار پایین */
+
+/* در صفحه‌های پهن، دو ستون */
+@media (min-width: 700px) {
+    .news-list { grid-template-columns: 1fr 1fr; }
+}
+
+.news-card {
+    background: var(--card-color);
+    border: var(--card-border);
+    border-radius: 20px;
+    overflow: hidden;
+    cursor: pointer;
+    box-shadow: 0 4px 14px -8px var(--shadow-color);
+    transition: transform .15s ease;
+}
+.news-card:active { transform: scale(.985); }
+
+.news-card-img {
+    aspect-ratio: 16 / 9;
+    background: var(--skeleton-bg);
+}
+.news-card-img img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.news-card-body { padding: 12px 14px 14px; }
+
+.news-card-title {
+    margin: 0 0 8px;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.75;
+    color: var(--text-color);
+}
+
+/* ردیف «داخلی · ۲ ساعت پیش» */
+.news-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.news-badge {
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: var(--glass-bg);
+    color: var(--text-color);
+    font-weight: 600;
+    font-size: 11px;
+}
+
+/* اسکلتون */
+.news-card.is-skeleton { cursor: default; }
+.news-skel-line { height: 14px; border-radius: 7px; margin-bottom: 10px; }
+.news-skel-line.is-short { width: 55%; }
+
+/* پیام خطا / خالی */
+.news-message { grid-column: 1 / -1; }
+
+.news-retry {
+    margin-top: 12px;
+    padding: 9px 20px;
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    background: var(--card-color);
+    color: var(--text-color);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.news-sentinel .news-retry { justify-self: center; }
+
+/* ---------- صفحه‌ی کامل خبر ---------- */
+.news-article {
+    position: fixed;
+    inset: 0;
+    z-index: 400;   /* بالاتر از نوار پایین */
+    overflow-y: auto;
+    background: var(--bg-color);
+    opacity: 0;
+    transform: translateY(24px);
+    transition: opacity .25s ease, transform .25s ease;
+}
+.news-article.is-open { opacity: 1; transform: none; }
+
+/* وقتی خبر باز است، صفحه‌ی پشت آن اسکرول نشود */
+html.news-article-open,
+html.news-article-open body { overflow: hidden; }
+
+/* نوار بالا: دکمه‌ی بازگشت و اشتراک‌گذاری */
+.news-article-bar {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    padding: 12px 15px;
+    padding-top: calc(12px + env(safe-area-inset-top));
+    transition: background-color .25s, box-shadow .25s;
+}
+
+/* بعد از کمی اسکرول، نوار بالا شیشه‌ای می‌شود */
+.news-article-bar.is-scrolled {
+    background: color-mix(in srgb, var(--bg-color) 78%, transparent);
+    -webkit-backdrop-filter: blur(18px);
+            backdrop-filter: blur(18px);
+    box-shadow: 0 1px 0 var(--border-color);
+}
+
+/* نوار پیشرفت مطالعه (عرضش با جاوااسکریپت تنظیم می‌شود) */
+.news-progress {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3px;
+    background: var(--live-green);
+    transform: scaleX(0);
+    transform-origin: right;   /* راست‌به‌چپ */
+}
+
+.news-article-body {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 4px 18px 70px;
+}
+
+.news-article-cover {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    border-radius: 22px;
+    display: block;
+    background: var(--skeleton-bg);
+    box-shadow: 0 14px 30px -18px rgba(0, 0, 0, .45);
+}
+
+.news-article-meta { margin-top: 18px; flex-wrap: wrap; }
+
+/* نقطه‌ی جداکننده‌ی کوچک در ردیف اطلاعات */
+.news-dot {
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: .6;
+}
+
+.news-article-title {
+    margin: 10px 0 0;
+    font-size: 22px;
+    font-weight: 800;
+    line-height: 1.7;
+    color: var(--text-color);
+}
+
+/* ---------- متن خبر ---------- */
+.news-article-text {
+    margin-top: 18px;
+    font-size: 15.5px;
+    line-height: 2.1;
+    color: var(--text-color);
+    text-align: justify;
+    overflow-wrap: anywhere;
+}
+.news-article-text p { margin: 0 0 16px; }
+
+/* پاراگراف اول (لید): کمی بزرگ‌تر با خط سبز کنارش */
+.news-article-text .news-lede {
+    font-size: 16.5px;
+    font-weight: 600;
+    line-height: 2;
+    padding-inline-start: 14px;
+    border-inline-start: 3px solid var(--live-green);
+}
+
+/* تیترهای داخل متن */
+.news-article-text h2,
+.news-article-text h3,
+.news-article-text h4 {
+    font-size: 17px;
+    font-weight: 800;
+    margin: 26px 0 10px;
+}
+
+.news-article-text img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 16px;
+    display: block;
+    margin: 18px auto;
+}
+
+.news-article-text a {
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-color: var(--live-green);
+    text-underline-offset: 5px;
+}
+
+/* پاراگرافی که نقل قول را معرفی می‌کند، مثل «او گفت:» */
+.news-article-text .news-quote-intro { margin-bottom: 8px; color: var(--muted); }
+
+/* ---------- نقل قول ---------- */
+.news-quote {
+    position: relative;
+    margin: 6px 0 20px;
+    padding: 18px 18px 16px;
+    padding-inline-start: 56px;
+    border-radius: 18px;
+    background: color-mix(in srgb, var(--live-green) 9%, var(--card-color));
+    border: 1px solid color-mix(in srgb, var(--live-green) 22%, transparent);
+    text-align: start;
+}
+.news-quote p {
+    margin: 0;
+    font-size: 15.5px;
+    font-weight: 600;
+    line-height: 2;
+}
+.news-quote-icon {
+    position: absolute;
+    top: 16px;
+    inset-inline-start: 16px;
+    width: 26px;
+    height: 26px;
+    fill: none;
+    stroke: var(--live-green);
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* ---------- برچسب‌ها ---------- */
+.news-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 22px;
+}
+.news-tag {
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: var(--glass-bg);
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+/* ---------- خبرهای مرتبط ---------- */
+.news-related { margin-top: 30px; }
+
+.news-related-title {
+    margin: 0 0 12px;
+    font-size: 17px;
+    font-weight: 800;
+}
+
+.news-related-item {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    width: 100%;
+    padding: 10px 0;
+    background: none;
+    border: 0;
+    border-bottom: 1px solid var(--border-color);
+    font: inherit;
+    color: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+.news-related-item:last-child { border-bottom: 0; }
+
+.news-related-img {
+    flex: none;
+    width: 96px;
+    aspect-ratio: 16 / 10;
+    border-radius: 12px;
+    overflow: hidden;
+    background: var(--skeleton-bg);
+}
+.news-related-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.news-related-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.news-related-name {
+    font-size: 13.5px;
+    font-weight: 700;
+    line-height: 1.8;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+.news-related-time { font-size: 11.5px; color: var(--muted); }
